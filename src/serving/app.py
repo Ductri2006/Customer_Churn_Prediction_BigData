@@ -22,6 +22,7 @@ def _filters() -> dict[str, str]:
             "q",
             "prediction",
             "riskLevel",
+            "Churn",
             "Contract",
             "InternetService",
             "PaymentMethod",
@@ -159,6 +160,52 @@ def create_app(
         if active_repository is None:
             return api_error("SERVICE_UNAVAILABLE", "Repository chua san sang", 503)
         return jsonify({"items": active_repository.list_runs()})
+
+    def resolve_analytics_run_id() -> str | tuple[Response, int]:
+        """Resolve an optional runId while keeping empty repositories usable."""
+
+        requested = request.args.get("runId", "").strip()
+        runs = active_repository.list_runs()
+        if requested:
+            run_ids = {
+                str(item.get("runId", "")).strip()
+                for item in runs
+                if str(item.get("runId", "")).strip()
+            }
+            if requested not in run_ids:
+                return api_error("RUN_NOT_FOUND", "Khong tim thay runId", 404)
+            return requested
+        if not runs:
+            return ""
+        return str(runs[0].get("runId", "")).strip()
+
+    @app.get("/api/overview")
+    def overview() -> Response | tuple[Response, int]:
+        if active_repository is None:
+            return api_error("SERVICE_UNAVAILABLE", "Repository chua san sang", 503)
+        run_id = resolve_analytics_run_id()
+        if not isinstance(run_id, str):
+            return run_id
+        return jsonify(active_repository.get_overview(run_id))
+
+    @app.get("/api/dashboard")
+    def dashboard() -> Response | tuple[Response, int]:
+        if active_repository is None:
+            return api_error("SERVICE_UNAVAILABLE", "Repository chua san sang", 503)
+        run_id = resolve_analytics_run_id()
+        if not isinstance(run_id, str):
+            return run_id
+        return jsonify(active_repository.get_dashboard(run_id))
+
+    @app.get("/api/search")
+    def search() -> Response | tuple[Response, int]:
+        if active_repository is None:
+            return api_error("SERVICE_UNAVAILABLE", "Repository chua san sang", 503)
+        run_id = resolve_analytics_run_id()
+        if not isinstance(run_id, str):
+            return run_id
+        items = active_repository.search_serving_customers(run_id, _filters())
+        return jsonify({"runId": run_id, "count": len(items), "items": items})
 
     @app.get("/api/runs/<run_id>/summary")
     def summary(run_id: str) -> Response | tuple[Response, int]:
