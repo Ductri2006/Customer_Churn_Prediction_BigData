@@ -81,6 +81,14 @@ class ServingAnalyticsApiTest(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual([item["customerID"] for item in payload["items"]], ["c-1"])
 
+    def test_search_csv_matches_combined_search_filters_and_unscored_rows(self) -> None:
+        response = self.client.get("/api/search.csv?runId=run-1&Churn=No")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("customerID,Churn,prediction,riskLevel", response.text.splitlines()[0])
+        self.assertIn("c-2,No,,,Two year", response.text)
+        self.assertNotIn("c-1,Yes", response.text)
+
     def test_legacy_customer_search_ignores_churn_filter(self) -> None:
         response = self.client.get("/api/runs/run-1/customers?Churn=Yes")
 

@@ -5,6 +5,8 @@
   var status = document.getElementById("dashboard-status");
   var errorPanel = document.getElementById("dashboard-error");
   var charts = {};
+  var requestSequence = 0;
+  var activeRequest = null;
   var palette = ["#1677ee", "#16b8d4", "#f5b700", "#198754", "#dc3545", "#7b61ff"];
   var labels = { "Month-to-month": "Theo tháng", "One year": "Một năm", "Two year": "Hai năm", "Electronic check": "Séc điện tử", "Mailed check": "Séc giấy", "Bank transfer (automatic)": "Chuyển khoản tự động", "Credit card (automatic)": "Thẻ tín dụng tự động", HIGH: "Cao", MEDIUM: "Trung bình", LOW: "Thấp" };
 
@@ -15,8 +17,10 @@
   function createChart(id, config) {
     var canvas = document.getElementById(id);
     if (!canvas || !window.Chart) return;
+    if (charts[id] && typeof charts[id].destroy === "function") charts[id].destroy();
     charts[id] = new window.Chart(canvas.getContext("2d"), config);
   }
+  function displayNumber(value) { return value === null || value === undefined || value === "" ? "-" : app.number(value); }
   function chartOptions() { return { responsive: true, maintainAspectRatio: false, plugins: { legend: { labels: { usePointStyle: true, padding: 18 } } } }; }
   function renderCharts(data) {
     if (!window.Chart) { showError("Không tìm thấy Chart.js. Vui lòng tải lại trang hoặc kiểm tra kết nối."); return; }
@@ -44,12 +48,25 @@
       tn: matrix.TN !== undefined ? matrix.TN : matrix.tn,
       fn: matrix.FN !== undefined ? matrix.FN : matrix.fn
     };
-    ["tp", "fp", "tn", "fn"].forEach(function (key) { app.setText("cm-" + key, app.number(matrixValues[key])); });
+    ["tp", "fp", "tn", "fn"].forEach(function (key) { app.setText("cm-" + key, displayNumber(matrixValues[key])); });
   }
   async function load(runId) {
+    var sequence = ++requestSequence;
+    if (activeRequest && typeof activeRequest.abort === "function") activeRequest.abort();
+    activeRequest = typeof window.AbortController === "function" ? new window.AbortController() : null;
     destroyCharts(); errorPanel.hidden = true; app.setText(status, "Đang tải báo cáo...");
-    try { var url = "/api/dashboard" + (runId ? "?runId=" + encodeURIComponent(runId) : ""); var data = await app.fetchJson(url); renderMetrics(data); renderCharts(data); app.setText(status, "Đã cập nhật lúc " + new Date().toLocaleTimeString("vi-VN")); }
-    catch (error) { showError(error.message || "Không thể tải dashboard."); app.setText(status, "Chưa thể tải báo cáo."); }
+    try {
+      var url = "/api/dashboard" + (runId ? "?runId=" + encodeURIComponent(runId) : "");
+      var options = activeRequest ? { signal: activeRequest.signal } : undefined;
+      var data = await app.fetchJson(url, options);
+      if (sequence !== requestSequence) return;
+      renderMetrics(data); renderCharts(data); app.setText(status, "Đã cập nhật lúc " + new Date().toLocaleTimeString("vi-VN"));
+    } catch (error) {
+      if (sequence !== requestSequence || error.name === "AbortError") return;
+      showError(error.message || "Không thể tải dashboard."); app.setText(status, "Chưa thể tải báo cáo.");
+    } finally {
+      if (sequence === requestSequence) activeRequest = null;
+    }
   }
   function fillRuns(items, selected) { while (select.firstChild) select.removeChild(select.firstChild); (Array.isArray(items) ? items : []).forEach(function (item) { var option = document.createElement("option"); option.value = String(item.runId || ""); option.textContent = String(item.runId || "Run không tên"); select.appendChild(option); }); if (select.options.length) select.value = Array.prototype.some.call(select.options, function (option) { return option.value === selected; }) ? selected : select.options[0].value; }
   async function init() { try { var response = await app.fetchJson("/api/runs"); fillRuns(response.items, new URLSearchParams(window.location.search).get("runId") || ""); await load(select.value); } catch (error) { showError(error.message || "Không thể tải danh sách run."); } }

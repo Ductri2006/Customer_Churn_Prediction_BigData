@@ -210,6 +210,46 @@ def create_app(
         items = active_repository.search_serving_customers(run_id, _analytics_filters())
         return jsonify({"runId": run_id, "count": len(items), "items": items})
 
+    @app.get("/api/search.csv")
+    def search_csv() -> Response | tuple[Response, int]:
+        """Export the same combined serving rows and filters shown by search."""
+
+        if active_repository is None:
+            return api_error("SERVICE_UNAVAILABLE", "Repository chua san sang", 503)
+        run_id = resolve_analytics_run_id()
+        if not isinstance(run_id, str):
+            return run_id
+        items = active_repository.search_serving_customers(run_id, _analytics_filters())
+        fieldnames = [
+            "runId",
+            "customerID",
+            "Churn",
+            "prediction",
+            "riskLevel",
+            "Contract",
+            "InternetService",
+            "PaymentMethod",
+            "probability",
+            "actual",
+            "tenure",
+        ]
+        output = io.StringIO()
+        writer = csv.DictWriter(
+            output,
+            fieldnames=fieldnames,
+            extrasaction="ignore",
+            lineterminator="\n",
+        )
+        writer.writeheader()
+        writer.writerows(items)
+        return Response(
+            output.getvalue(),
+            content_type="text/csv; charset=utf-8",
+            headers={
+                "Content-Disposition": f'attachment; filename="{run_id}-search.csv"'
+            },
+        )
+
     @app.get("/api/runs/<run_id>/summary")
     def summary(run_id: str) -> Response | tuple[Response, int]:
         if active_repository is None:

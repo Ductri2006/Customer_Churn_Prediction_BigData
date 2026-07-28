@@ -63,6 +63,14 @@ class ServingPagesTest(unittest.TestCase):
 
         self.assertIn("Chưa có dự đoán", script)
 
+    def test_dashboard_script_guards_stale_runs_and_missing_values(self) -> None:
+        script = Path("src/serving/static/js/dashboard.js").read_text(encoding="utf-8")
+
+        self.assertIn("requestSequence", script)
+        self.assertIn("AbortController", script)
+        self.assertIn("charts[id].destroy", script)
+        self.assertIn("displayNumber", script)
+
     def test_unknown_api_route_returns_json_404(self) -> None:
         response = self.client.get("/api/does-not-exist")
         self.assertEqual(response.status_code, 404)
