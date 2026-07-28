@@ -12,7 +12,7 @@ from werkzeug.exceptions import HTTPException, NotFound
 
 from src.common.constants import PREDICTION_DETAIL_COLUMNS
 from src.serving.mongo_repository import PyMongoRepository, Repository
-from src.serving.prediction_service import PredictionService
+from src.serving.prediction_service import PredictionService, PredictionValidationError
 
 
 def _filters() -> dict[str, str]:
@@ -119,6 +119,40 @@ def create_app(
     @app.get("/upload", endpoint="upload_page")
     def upload_page() -> str:
         return render_template("upload.html")
+
+    @app.post("/api/predict")
+    def predict() -> Response | tuple[Response, int]:
+        payload = request.get_json(silent=True)
+        if not request.is_json or not isinstance(payload, dict):
+            return api_error(
+                "VALIDATION_ERROR",
+                "Body phai la mot JSON object",
+                400,
+            )
+        if active_prediction_service is None:
+            return api_error(
+                "MODEL_UNAVAILABLE",
+                "Prediction service chua san sang",
+                503,
+            )
+        if active_repository is None:
+            return api_error(
+                "SERVICE_UNAVAILABLE",
+                "Repository chua san sang",
+                503,
+            )
+        try:
+            prediction = active_prediction_service.predict(payload, source="FORM")
+        except PredictionValidationError as error:
+            return api_error(
+                "VALIDATION_ERROR",
+                str(error),
+                400,
+                fields=error.fields,
+            )
+        active_repository.save_web_prediction(prediction)
+        saved = active_repository.get_web_prediction(str(prediction["requestId"]))
+        return jsonify(prediction if saved is None else saved), 201
 
     @app.get("/api/runs")
     def runs() -> Response:
