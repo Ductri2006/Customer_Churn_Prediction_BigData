@@ -1,5 +1,5 @@
-customerID,gender,SeniorCitizen,Churn
-c-001,Female,0,Yes
-c-002,Male,0,No
-c-003,Female,1,Yes
-c-004,Male,0,No
+customerID,gender,SeniorCitizen,Partner,Dependents,tenure,PhoneService,MultipleLines,InternetService,OnlineSecurity,OnlineBackup,DeviceProtection,TechSupport,StreamingTV,StreamingMovies,Contract,PaperlessBilling,PaymentMethod,MonthlyCharges,TotalCharges,Churn
+c-001,Female,0,Yes,No,12,Yes,No,Fiber optic,No,Yes,No,No,Yes,Yes,Month-to-month,Yes,Electronic check,89.10,1069.20,Yes
+c-002,Male,0,No,No,48,Yes,Yes,DSL,Yes,Yes,Yes,Yes,No,No,One year,No,Mailed check,55.20,2649.60,No
+c-003,Female,1,Yes,No,5,Yes,No,Fiber optic,No,No,No,No,Yes,No,Month-to-month,Yes,Bank transfer (automatic),95.50,477.50,Yes
+c-004,Male,0,Yes,Yes,72,Yes,Yes,No,No internet service,No internet service,No internet service,No internet service,No internet service,No internet service,Two year,No,Credit card (automatic),24.80,1785.60,No

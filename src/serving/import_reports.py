@@ -2,11 +2,19 @@ from __future__ import annotations
 
 import argparse
 import csv
-from datetime import datetime, timezone
 import json
 from pathlib import Path
+from typing import Any
 
-from src.serving.mongo_repository import PyMongoRepository, Repository
+from src.common.constants import PREDICTION_DETAIL_COLUMNS, RAW_COLUMNS
+from src.common.time_utils import utc_now_iso
+from src.serving.mongo_repository import (
+    PyMongoRepository,
+    Repository,
+    clean_customer_document,
+    customer_document,
+    report_document,
+)
 
 
 def import_run(
@@ -20,35 +28,81 @@ def import_run(
 
     with final_report.open("r", encoding="utf-8") as handle:
         report = json.load(handle)
-    run_id = str(report.get("runId") or "").strip()
-    if not run_id:
-        raise ValueError("Final report can runId")
+    if not isinstance(report, dict):
+        raise ValueError("Final report must be a JSON object")
+    raw_run_id = report.get("runId")
+    if not isinstance(raw_run_id, str) or not raw_run_id.strip():
+        raise ValueError("Final report must contain a non-empty string runId")
+    run_id = raw_run_id.strip()
+    prepared_report = {**report, "runId": run_id}
 
-    imported_at = datetime.now(timezone.utc).isoformat()
-    cleaned_count = 0
-    with cleaned_customers.open("r", encoding="utf-8-sig", newline="") as handle:
-        for row in csv.DictReader(handle):
-            repository.upsert_clean_customer(
-                {**row, "runId": run_id, "importedAt": imported_at}
+    cleaned_rows = _read_csv(cleaned_customers, RAW_COLUMNS, "Cleaned customers")
+    prediction_rows = _read_csv(
+        prediction_detail, PREDICTION_DETAIL_COLUMNS, "Prediction detail"
+    )
+    imported_at = utc_now_iso()
+
+    prepared_cleaned: list[dict[str, Any]] = []
+    for row_number, row in enumerate(cleaned_rows, start=2):
+        row_run_id = str(row.get("runId") or "").strip()
+        if row_run_id and row_run_id != run_id:
+            raise ValueError(
+                f"Cleaned customers row {row_number} has runId {row_run_id!r}; "
+                f"expected {run_id!r}"
             )
-            cleaned_count += 1
+        prepared = {**row, "runId": run_id, "importedAt": imported_at}
+        clean_customer_document(prepared)
+        prepared_cleaned.append(prepared)
 
-    prediction_count = 0
-    with prediction_detail.open("r", encoding="utf-8-sig", newline="") as handle:
-        for row in csv.DictReader(handle):
-            repository.upsert_customer(row)
-            prediction_count += 1
-    repository.upsert_report(report)
+    prepared_predictions: list[dict[str, Any]] = []
+    for row_number, row in enumerate(prediction_rows, start=2):
+        row_run_id = str(row.get("runId") or "").strip()
+        if row_run_id != run_id:
+            raise ValueError(
+                f"Prediction detail row {row_number} has runId {row_run_id!r}; "
+                f"expected {run_id!r}"
+            )
+        prepared = {**row, "runId": run_id}
+        customer_document(prepared)
+        prepared_predictions.append(prepared)
+
+    # Builders tren xac nhan toan bo input truoc khi repository bat dau ghi.
+    report_document(prepared_report)
+    for row in prepared_cleaned:
+        repository.upsert_clean_customer(row)
+    for row in prepared_predictions:
+        repository.upsert_customer(row)
+    repository.upsert_report(prepared_report)
 
     return {
         "status": "SUCCESS",
         "runId": run_id,
-        "cleanedCustomersUpserted": cleaned_count,
-        "predictionsUpserted": prediction_count,
+        "cleanedCustomersUpserted": len(prepared_cleaned),
+        "predictionsUpserted": len(prepared_predictions),
         "reportsUpserted": 1,
         # Giu ten cu de cac script dang dung importer khong bi vo.
-        "customersUpserted": prediction_count,
+        "customersUpserted": len(prepared_predictions),
     }
+
+
+def _read_csv(path: Path, required_columns: list[str], label: str) -> list[dict[str, str]]:
+    with path.open("r", encoding="utf-8-sig", newline="") as handle:
+        reader = csv.DictReader(handle)
+        fieldnames = reader.fieldnames or []
+        missing = [column for column in required_columns if column not in fieldnames]
+        if missing:
+            raise ValueError(f"{label} CSV missing columns: {', '.join(missing)}")
+        duplicates = sorted(
+            {column for column in fieldnames if fieldnames.count(column) > 1}
+        )
+        if duplicates:
+            raise ValueError(f"{label} CSV has duplicate columns: {', '.join(duplicates)}")
+        rows = list(reader)
+
+    for row_number, row in enumerate(rows, start=2):
+        if None in row or any(value is None for value in row.values()):
+            raise ValueError(f"{label} CSV row {row_number} does not match its header")
+    return rows
 
 
 def main(argv: list[str] | None = None) -> int:
