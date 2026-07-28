@@ -15,19 +15,22 @@ from src.serving.mongo_repository import PyMongoRepository, Repository
 from src.serving.prediction_service import PredictionService, PredictionValidationError
 
 
-def _filters() -> dict[str, str]:
+def _legacy_filters() -> dict[str, str]:
     return {
         key: request.args.get(key, "")
         for key in (
             "q",
             "prediction",
             "riskLevel",
-            "Churn",
             "Contract",
             "InternetService",
             "PaymentMethod",
         )
     }
+
+
+def _analytics_filters() -> dict[str, str]:
+    return {**_legacy_filters(), "Churn": request.args.get("Churn", "")}
 
 
 def api_error(code: str, message: str, status: int, fields=None):
@@ -204,7 +207,7 @@ def create_app(
         run_id = resolve_analytics_run_id()
         if not isinstance(run_id, str):
             return run_id
-        items = active_repository.search_serving_customers(run_id, _filters())
+        items = active_repository.search_serving_customers(run_id, _analytics_filters())
         return jsonify({"runId": run_id, "count": len(items), "items": items})
 
     @app.get("/api/runs/<run_id>/summary")
@@ -220,14 +223,14 @@ def create_app(
     def customers(run_id: str) -> Response:
         if active_repository is None:
             return api_error("SERVICE_UNAVAILABLE", "Repository chua san sang", 503)
-        items = active_repository.search_customers(run_id, _filters())
+        items = active_repository.search_customers(run_id, _legacy_filters())
         return jsonify({"runId": run_id, "count": len(items), "items": items})
 
     @app.get("/api/runs/<run_id>/customers.csv")
     def customers_csv(run_id: str) -> Response:
         if active_repository is None:
             return api_error("SERVICE_UNAVAILABLE", "Repository chua san sang", 503)
-        items = active_repository.search_customers(run_id, _filters())
+        items = active_repository.search_customers(run_id, _legacy_filters())
         fieldnames = [
             column
             for column in PREDICTION_DETAIL_COLUMNS

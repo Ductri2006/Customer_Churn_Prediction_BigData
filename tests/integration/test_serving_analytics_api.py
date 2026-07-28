@@ -81,6 +81,14 @@ class ServingAnalyticsApiTest(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual([item["customerID"] for item in payload["items"]], ["c-1"])
 
+    def test_legacy_customer_search_ignores_churn_filter(self) -> None:
+        response = self.client.get("/api/runs/run-1/customers?Churn=Yes")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            [item["customerID"] for item in response.get_json()["items"]], ["c-1"]
+        )
+
     def test_omitted_run_id_uses_first_report(self) -> None:
         response = self.client.get("/api/overview")
 
