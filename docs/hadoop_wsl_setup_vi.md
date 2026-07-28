@@ -22,22 +22,26 @@ MongoDB Compass kết nối tới:
 mongodb://localhost:27017
 ```
 
-Import report sau khi D4 hoàn tất:
+Import customers đã làm sạch, prediction và report sau khi D4 hoàn tất:
 
 ```powershell
 .\.venv\Scripts\python.exe -m src.serving.import_reports `
-  --prediction-detail artifacts/concept1/runs/demo/module-c/details/prediction_detail.csv `
-  --final-report artifacts/concept1/runs/demo/module-d/reports/final_report.json `
+  --cleaned-customers artifacts\concept1\runs\demo-local-001\module-a\valid\valid.csv `
+  --prediction-detail artifacts\concept1\runs\demo-local-001\module-c\details\prediction_detail.csv `
+  --final-report artifacts\concept1\runs\demo-local-001\module-d\reports\final_report.json `
   --mongo-uri mongodb://localhost:27017 `
   --database customer_churn
 ```
 
-Trong Compass, mở database `customer_churn` và hai collection `prediction_details`, `evaluation_reports`. Import dùng upsert nên chạy lại cùng `runId` không tạo bản ghi trùng.
+Trong Compass, mở database `customer_churn` và các collection `cleaned_customers`, `prediction_details`, `evaluation_reports`. Import dùng upsert nên chạy lại cùng `runId` không tạo bản ghi trùng.
 
 Khởi động dashboard:
 
 ```powershell
-.\.venv\Scripts\python.exe -m src.serving.app
+powershell -ExecutionPolicy Bypass -File scripts/run_web.ps1 `
+  -ModelPath artifacts\concept1\models\train-demo-001\churn_pipeline.joblib
 ```
 
-Mở `http://127.0.0.1:5000`. Dashboard chỉ đọc dữ liệu MongoDB; HDFS vẫn là nguồn batch chính.
+Mở `http://127.0.0.1:5000`. HDFS vẫn là nguồn batch chính; model `.joblib` nằm ngoài MongoDB. MongoDB phục vụ profiles đã làm sạch, reports và lịch sử prediction từ web.
+
+Xem quy trình đầy đủ từ Concept 1 đến MongoDB Compass và web dashboard trong [Beginner workflow](../README.md#beginner-workflow-concept-1---mongodb---web-dashboard).

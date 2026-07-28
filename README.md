@@ -190,20 +190,48 @@ powershell -ExecutionPolicy Bypass -File scripts/run_concept1.ps1 `
 
 `Mode Hadoop` tu khoi dong/check Hadoop, chay A1-A3 tren HDFS/YARN, fetch TRAIN/TEST ve local de Huy train/score, publish Module C tro lai HDFS, sau do chay D1-D4 song song D1-D3. Khong format NameNode va khong ghi de runId cu.
 
-### MongoDB Compass va dashboard
+### Beginner workflow: Concept 1 -> MongoDB -> web dashboard
 
-MongoDB Compass ket noi `mongodb://localhost:27017`. Sau D4, import report:
+Thuc hien theo dung thu tu sau (chay tu thu muc repository):
 
-```powershell
-.\.venv\Scripts\python.exe -m src.serving.import_reports `
-  --cleaned-customers artifacts\concept1\runs\demo-local-001\module-a\valid\valid.csv `
-  --prediction-detail artifacts\concept1\runs\demo-local-001\module-c\details\prediction_detail.csv `
-  --final-report artifacts\concept1\runs\demo-local-001\module-d\reports\final_report.json `
-  --mongo-uri mongodb://localhost:27017 `
-  --database customer_churn
-```
+1. Chay Concept 1 local hoac Hadoop.
 
-Sau do chay API bang `.\.venv\Scripts\python.exe -m src.serving.app` va mo `http://127.0.0.1:5000`. Trong Compass se thay collection `cleaned_customers`, `prediction_details` va `evaluation_reports`.
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File scripts/run_concept1.ps1 `
+     -InputCsv tests/fixtures/telco_small.csv `
+     -RunId demo-local-001 `
+     -TrainingRunId train-demo-001 `
+     -ModelVersion churn-lr-demo-v1 `
+     -Mode Local
+   ```
+
+   Muon chay Hadoop, doi `-Mode Local` thanh `-Mode Hadoop` va dung CSV du lieu cua ban.
+
+2. Import customers da lam sach, prediction va report vao MongoDB:
+
+   ```powershell
+   .\.venv\Scripts\python.exe -m src.serving.import_reports `
+     --cleaned-customers artifacts\concept1\runs\demo-local-001\module-a\valid\valid.csv `
+     --prediction-detail artifacts\concept1\runs\demo-local-001\module-c\details\prediction_detail.csv `
+     --final-report artifacts\concept1\runs\demo-local-001\module-d\reports\final_report.json `
+     --mongo-uri mongodb://localhost:27017 `
+     --database customer_churn
+   ```
+
+3. Mo MongoDB Compass tai `mongodb://localhost:27017` va chon database `customer_churn`.
+
+4. Khoi dong web dashboard (model `.joblib` van nam tren filesystem, khong import vao MongoDB):
+
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File scripts/run_web.ps1 `
+     -ModelPath artifacts\concept1\models\train-demo-001\churn_pipeline.joblib
+   ```
+
+   Co the truyen them `-MongoUri`, `-Database`, `-Port`, `-UploadMaxMb` hoac `-UploadMaxRows` khi can.
+
+5. Mo `http://127.0.0.1:5000`.
+
+HDFS van la nguon batch chinh cho Concept 1; `.joblib` nam ngoai MongoDB de web prediction load truc tiep. MongoDB phuc vu profiles da lam sach, reports va lich su prediction tu web upload.
 
 Tai lieu huong dan chi tiet:
 
