@@ -71,6 +71,13 @@ class ServingPagesTest(unittest.TestCase):
         self.assertIn("charts[id].destroy", script)
         self.assertIn("displayNumber", script)
 
+    def test_common_percent_preserves_unavailable_values(self) -> None:
+        script = Path("src/serving/static/js/common.js").read_text(encoding="utf-8")
+
+        self.assertIn("value === null", script)
+        self.assertIn("value === undefined", script)
+        self.assertIn('return "-"', script)
+
     def test_unknown_api_route_returns_json_404(self) -> None:
         response = self.client.get("/api/does-not-exist")
         self.assertEqual(response.status_code, 404)

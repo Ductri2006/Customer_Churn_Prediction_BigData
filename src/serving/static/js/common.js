@@ -32,6 +32,7 @@
   }
 
   function percent(value) {
+    if (value === null || value === undefined || value === "") return "-";
     var parsed = Number(value);
     return Number.isFinite(parsed) ? (parsed * 100).toFixed(1) + "%" : "-";
   }
