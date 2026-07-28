@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}Upload | Churn Predictor{% endblock %}
+{% block content %}
+<section class="page-card">
+  <p class="eyebrow">CSV UPLOAD</p>
+  <h1>Upload du lieu khach hang</h1>
+  <p class="intro">Tai tep CSV theo dung schema de chay du doan hang loat.</p>
+  <form id="upload-form" class="search-form" enctype="multipart/form-data">
+    <label>Tep CSV<input id="upload-file" name="file" type="file" accept=".csv,text/csv" required></label>
+    <button id="upload-submit" class="button" type="submit">Chay du doan</button>
+  </form>
+  <p id="upload-status" class="status" aria-live="polite">Gioi han tep duoc cau hinh theo moi truong may chu.</p>
+  <p id="upload-error" class="error-panel" role="alert" hidden></p>
+</section>
+<section id="upload-result" class="result-panel" hidden>
+  <div class="section-heading"><h2>Ket qua upload</h2><span id="upload-model-version" class="panel-note">-</span></div>
+  <div class="kpi-grid">
+    <article class="kpi-card"><span>Tong dong</span><strong id="upload-total">0</strong></article>
+    <article class="kpi-card accent"><span>Thanh cong</span><strong id="upload-success">0</strong></article>
+    <article class="kpi-card"><span>Bi tu choi</span><strong id="upload-rejected">0</strong></article>
+  </div>
+  <a id="rejected-download" class="button secondary" href="#" hidden>Tai rejected.csv</a>
+</section>
+{% endblock %}
+{% block scripts %}
+<script>document.documentElement.dataset.page = 'upload';</script>
+<script src="{{ url_for('static', filename='js/upload.js') }}"></script>
+{% endblock %}

@@ -1,0 +1,5 @@
+runId,modelVersion,processedAt,sourceFile,customerID,probability,prediction,riskLevel,actual,Contract,InternetService,PaymentMethod,tenure,jobId,inputPath,featureSnapshot
+run-1,model-v1,2026-07-28T00:00:00Z,serving.csv,c-001,0.91,CHURN,HIGH,Yes,Month-to-month,Fiber optic,Electronic check,12,jt-c2,serving.csv,{}
+run-1,model-v1,2026-07-28T00:00:00Z,serving.csv,c-002,0.12,STAY,LOW,No,One year,DSL,Mailed check,48,jt-c2,serving.csv,{}
+run-1,model-v1,2026-07-28T00:00:00Z,serving.csv,c-003,0.63,CHURN,MEDIUM,Yes,Month-to-month,Fiber optic,Bank transfer (automatic),5,jt-c2,serving.csv,{}
+run-1,model-v1,2026-07-28T00:00:00Z,serving.csv,c-004,0.08,STAY,LOW,No,Two year,No,Credit card (automatic),72,jt-c2,serving.csv,{}

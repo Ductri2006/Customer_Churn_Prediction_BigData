@@ -1,0 +1,141 @@
+{% extends "base.html" %}
+{% block title %}Dự đoán | Churn Predictor{% endblock %}
+{% block content %}
+<section class="page-card prediction-page">
+  <p class="eyebrow">MÔ HÌNH DỰ ĐOÁN</p>
+  <h1>Dự đoán khách hàng</h1>
+  <p class="intro">Nhập đủ thông tin khách hàng để nhận xác suất rời mạng theo thời gian thực.</p>
+
+  <form id="prediction-form" novalidate>
+    <div class="prediction-fields">
+      <label for="customerID">Mã khách hàng
+        <input id="customerID" name="customerID" type="text" autocomplete="off" required aria-describedby="error-customerID">
+        <small id="error-customerID" class="field-error" role="alert"></small>
+      </label>
+      <label for="SeniorCitizen">Người cao tuổi
+        <select id="SeniorCitizen" name="SeniorCitizen" required aria-describedby="error-SeniorCitizen">
+          <option value="">Chọn</option><option value="0">Không</option><option value="1">Có</option>
+        </select>
+        <small id="error-SeniorCitizen" class="field-error" role="alert"></small>
+      </label>
+      <label for="tenure">Số tháng sử dụng
+        <input id="tenure" name="tenure" type="number" min="0" step="1" required aria-describedby="error-tenure">
+        <small id="error-tenure" class="field-error" role="alert"></small>
+      </label>
+      <label for="MonthlyCharges">Phí hàng tháng
+        <input id="MonthlyCharges" name="MonthlyCharges" type="number" min="0" step="0.01" required aria-describedby="error-MonthlyCharges">
+        <small id="error-MonthlyCharges" class="field-error" role="alert"></small>
+      </label>
+      <label for="TotalCharges">Tổng phí
+        <input id="TotalCharges" name="TotalCharges" type="number" min="0" step="0.01" aria-describedby="error-TotalCharges">
+        <small id="error-TotalCharges" class="field-error" role="alert"></small>
+      </label>
+
+      <label for="gender">Giới tính
+        <select id="gender" name="gender" required aria-describedby="error-gender">
+          <option value="">Chọn</option><option>Female</option><option>Male</option>
+        </select>
+        <small id="error-gender" class="field-error" role="alert"></small>
+      </label>
+      <label for="Partner">Có bạn đời
+        <select id="Partner" name="Partner" required aria-describedby="error-Partner">
+          <option value="">Chọn</option><option>Yes</option><option>No</option>
+        </select>
+        <small id="error-Partner" class="field-error" role="alert"></small>
+      </label>
+      <label for="Dependents">Có người phụ thuộc
+        <select id="Dependents" name="Dependents" required aria-describedby="error-Dependents">
+          <option value="">Chọn</option><option>Yes</option><option>No</option>
+        </select>
+        <small id="error-Dependents" class="field-error" role="alert"></small>
+      </label>
+      <label for="PhoneService">Dịch vụ điện thoại
+        <select id="PhoneService" name="PhoneService" required aria-describedby="error-PhoneService">
+          <option value="">Chọn</option><option>Yes</option><option>No</option>
+        </select>
+        <small id="error-PhoneService" class="field-error" role="alert"></small>
+      </label>
+      <label for="MultipleLines">Nhiều đường dây
+        <select id="MultipleLines" name="MultipleLines" required aria-describedby="error-MultipleLines">
+          <option value="">Chọn</option><option>Yes</option><option>No</option><option>No phone service</option>
+        </select>
+        <small id="error-MultipleLines" class="field-error" role="alert"></small>
+      </label>
+      <label for="InternetService">Dịch vụ Internet
+        <select id="InternetService" name="InternetService" required aria-describedby="error-InternetService">
+          <option value="">Chọn</option><option>DSL</option><option>Fiber optic</option><option>No</option>
+        </select>
+        <small id="error-InternetService" class="field-error" role="alert"></small>
+      </label>
+      <label for="OnlineSecurity">Bảo mật trực tuyến
+        <select id="OnlineSecurity" name="OnlineSecurity" required aria-describedby="error-OnlineSecurity">
+          <option value="">Chọn</option><option>Yes</option><option>No</option><option>No internet service</option>
+        </select>
+        <small id="error-OnlineSecurity" class="field-error" role="alert"></small>
+      </label>
+      <label for="OnlineBackup">Sao lưu trực tuyến
+        <select id="OnlineBackup" name="OnlineBackup" required aria-describedby="error-OnlineBackup">
+          <option value="">Chọn</option><option>Yes</option><option>No</option><option>No internet service</option>
+        </select>
+        <small id="error-OnlineBackup" class="field-error" role="alert"></small>
+      </label>
+      <label for="DeviceProtection">Bảo vệ thiết bị
+        <select id="DeviceProtection" name="DeviceProtection" required aria-describedby="error-DeviceProtection">
+          <option value="">Chọn</option><option>Yes</option><option>No</option><option>No internet service</option>
+        </select>
+        <small id="error-DeviceProtection" class="field-error" role="alert"></small>
+      </label>
+      <label for="TechSupport">Hỗ trợ kỹ thuật
+        <select id="TechSupport" name="TechSupport" required aria-describedby="error-TechSupport">
+          <option value="">Chọn</option><option>Yes</option><option>No</option><option>No internet service</option>
+        </select>
+        <small id="error-TechSupport" class="field-error" role="alert"></small>
+      </label>
+      <label for="StreamingTV">Streaming TV
+        <select id="StreamingTV" name="StreamingTV" required aria-describedby="error-StreamingTV">
+          <option value="">Chọn</option><option>Yes</option><option>No</option><option>No internet service</option>
+        </select>
+        <small id="error-StreamingTV" class="field-error" role="alert"></small>
+      </label>
+      <label for="StreamingMovies">Streaming phim
+        <select id="StreamingMovies" name="StreamingMovies" required aria-describedby="error-StreamingMovies">
+          <option value="">Chọn</option><option>Yes</option><option>No</option><option>No internet service</option>
+        </select>
+        <small id="error-StreamingMovies" class="field-error" role="alert"></small>
+      </label>
+      <label for="Contract">Loại hợp đồng
+        <select id="Contract" name="Contract" required aria-describedby="error-Contract">
+          <option value="">Chọn</option><option>Month-to-month</option><option>One year</option><option>Two year</option>
+        </select>
+        <small id="error-Contract" class="field-error" role="alert"></small>
+      </label>
+      <label for="PaperlessBilling">Thanh toán không giấy
+        <select id="PaperlessBilling" name="PaperlessBilling" required aria-describedby="error-PaperlessBilling">
+          <option value="">Chọn</option><option>Yes</option><option>No</option>
+        </select>
+        <small id="error-PaperlessBilling" class="field-error" role="alert"></small>
+      </label>
+      <label for="PaymentMethod">Phương thức thanh toán
+        <select id="PaymentMethod" name="PaymentMethod" required aria-describedby="error-PaymentMethod">
+          <option value="">Chọn</option><option>Electronic check</option><option>Mailed check</option><option>Bank transfer (automatic)</option><option>Credit card (automatic)</option>
+        </select>
+        <small id="error-PaymentMethod" class="field-error" role="alert"></small>
+      </label>
+    </div>
+    <button type="submit">Dự đoán ngay</button>
+    <p id="prediction-status" aria-live="polite"></p>
+  </form>
+
+  <section id="prediction-result" class="result-panel" aria-live="polite" hidden>
+    <h2>Kết quả dự đoán</h2>
+    <p>Dự đoán: <strong id="result-prediction"></strong></p>
+    <p>Xác suất churn: <strong id="result-probability"></strong></p>
+    <p>Mức rủi ro: <strong id="result-risk"></strong></p>
+    <p>Phiên bản mô hình: <strong id="result-model-version"></strong></p>
+    <p>Thời gian: <time id="result-created-at"></time></p>
+  </section>
+</section>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/prediction.js') }}"></script>
+{% endblock %}
