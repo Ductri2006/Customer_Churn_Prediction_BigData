@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import unittest
+from pathlib import Path
 
 from src.serving.app import create_app
 from src.serving.mongo_repository import InMemoryRepository
@@ -43,6 +44,24 @@ class ServingPagesTest(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertIn('id="search-form"', response.text)
         self.assertIn('id="search-results"', response.text)
+
+    def test_dashboard_script_maps_canonical_confusion_matrix_keys(self) -> None:
+        script = Path("src/serving/static/js/dashboard.js").read_text(encoding="utf-8")
+
+        for key in ("TP", "FP", "TN", "FN"):
+            with self.subTest(key=key):
+                self.assertIn("matrix." + key, script)
+
+    def test_prediction_page_loads_shared_common_script_once(self) -> None:
+        response = self.client.get("/prediction")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.text.count("/static/js/common.js"), 1)
+
+    def test_search_script_has_clear_unscored_customer_labels(self) -> None:
+        script = Path("src/serving/static/js/search.js").read_text(encoding="utf-8")
+
+        self.assertIn("Chưa có dự đoán", script)
 
     def test_unknown_api_route_returns_json_404(self) -> None:
         response = self.client.get("/api/does-not-exist")

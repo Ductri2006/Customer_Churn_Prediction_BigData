@@ -38,7 +38,13 @@
     app.setText("model-version", (data.report && data.report.modelVersion) || "-");
     ["accuracy", "precision", "recall", "f1"].forEach(function (key) { app.setText("metric-" + key, app.percent(metrics[key])); });
     var matrix = evaluation.confusionMatrix || {};
-    ["tp", "fp", "tn", "fn"].forEach(function (key) { app.setText("cm-" + key, app.number(matrix[key])); });
+    var matrixValues = {
+      tp: matrix.TP !== undefined ? matrix.TP : matrix.tp,
+      fp: matrix.FP !== undefined ? matrix.FP : matrix.fp,
+      tn: matrix.TN !== undefined ? matrix.TN : matrix.tn,
+      fn: matrix.FN !== undefined ? matrix.FN : matrix.fn
+    };
+    ["tp", "fp", "tn", "fn"].forEach(function (key) { app.setText("cm-" + key, app.number(matrixValues[key])); });
   }
   async function load(runId) {
     destroyCharts(); errorPanel.hidden = true; app.setText(status, "Đang tải báo cáo...");

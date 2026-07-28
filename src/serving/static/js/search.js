@@ -18,14 +18,14 @@
 
   function showError(error) { errorPanel.textContent = error && error.message ? error.message : "Không thể tìm kiếm."; errorPanel.hidden = false; }
   function clearResults() { while (results.firstChild) results.removeChild(results.firstChild); }
-  function cell(value, className) { var element = document.createElement("td"); element.textContent = value === null || value === undefined || value === "" ? "-" : String(value); if (className) element.className = className; return element; }
+  function cell(value, className, field) { var element = document.createElement("td"); var emptyLabel = field === "prediction" ? "Chưa có dự đoán" : field === "riskLevel" ? "Chưa phân loại" : "-"; element.textContent = value === null || value === undefined || value === "" ? emptyLabel : String(value); if (className) element.className = className; return element; }
   function renderPage() {
     clearResults();
     var start = (page - 1) * pageSize;
     items.slice(start, start + pageSize).forEach(function (row) {
       var tr = document.createElement("tr");
-      tr.appendChild(cell(row.customerID)); tr.appendChild(cell(row.Churn)); tr.appendChild(cell(row.prediction));
-      var risk = cell(row.riskLevel); risk.className = "risk-cell"; if (row.riskLevel) { var badge = document.createElement("span"); badge.className = "risk-badge " + String(row.riskLevel).toLowerCase(); badge.textContent = String(row.riskLevel); risk.textContent = ""; risk.appendChild(badge); } tr.appendChild(risk);
+      tr.appendChild(cell(row.customerID)); tr.appendChild(cell(row.Churn)); tr.appendChild(cell(row.prediction, "", "prediction"));
+      var risk = cell(row.riskLevel, "risk-cell", "riskLevel"); if (row.riskLevel) { var badge = document.createElement("span"); badge.className = "risk-badge " + String(row.riskLevel).toLowerCase(); badge.textContent = String(row.riskLevel); risk.textContent = ""; risk.appendChild(badge); } tr.appendChild(risk);
       tr.appendChild(cell(row.Contract)); tr.appendChild(cell(row.InternetService)); tr.appendChild(cell(row.PaymentMethod)); results.appendChild(tr);
     });
     if (!items.length) { var empty = document.createElement("tr"); var message = document.createElement("td"); message.colSpan = 7; message.className = "empty-cell"; message.textContent = "Không tìm thấy khách hàng phù hợp."; empty.appendChild(message); results.appendChild(empty); }
