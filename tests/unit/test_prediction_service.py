@@ -1,10 +1,12 @@
 from __future__ import annotations
 
 import unittest
+from decimal import Decimal
 from pathlib import Path
 from unittest.mock import patch
 
 import numpy as np
+import pandas as pd
 
 from src.common.constants import FEATURE_COLUMNS
 from src.serving.prediction_service import (
@@ -109,6 +111,27 @@ class PredictionServiceTest(unittest.TestCase):
             validate_prediction_payload(payload)
 
         self.assertIn("customerID", context.exception.fields)
+
+    def test_pandas_missing_and_decimal_non_finite_customer_ids_are_rejected(
+        self,
+    ) -> None:
+        for missing_value in (pd.NA, pd.NaT, Decimal("NaN"), Decimal("Infinity")):
+            with self.subTest(value=missing_value):
+                payload = valid_payload()
+                payload["customerID"] = missing_value
+
+                with self.assertRaises(PredictionValidationError) as context:
+                    validate_prediction_payload(payload)
+
+                self.assertIn("customerID", context.exception.fields)
+
+    def test_textual_non_finite_words_remain_valid_customer_ids(self) -> None:
+        payload = valid_payload()
+        payload["customerID"] = "NaN"
+
+        normalized = validate_prediction_payload(payload)
+
+        self.assertEqual(normalized["customerID"], "NaN")
 
     def test_from_artifact_loads_pipeline_and_metadata(self) -> None:
         pipeline = FakePipeline()

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
+from decimal import Decimal
 from pathlib import Path
 from typing import Any
 from uuid import uuid4
@@ -25,6 +26,17 @@ class PredictionValidationError(ValueError):
         super().__init__("Dữ liệu khách hàng chưa hợp lệ")
 
 
+def _is_missing_or_non_finite_scalar(value: Any) -> bool:
+    if isinstance(value, Decimal):
+        return not value.is_finite()
+    if isinstance(value, (float, np.floating)):
+        return not bool(np.isfinite(value))
+    if not pd.api.types.is_scalar(value):
+        return False
+    missing = pd.isna(value)
+    return isinstance(missing, (bool, np.bool_)) and bool(missing)
+
+
 def _required_text(
     payload: Mapping[str, Any],
     column: str,
@@ -34,7 +46,7 @@ def _required_text(
     if value is None:
         errors[column] = "Trường này là bắt buộc"
         return None
-    if isinstance(value, (float, np.floating)) and not np.isfinite(value):
+    if _is_missing_or_non_finite_scalar(value):
         errors[column] = "Không được là NaN hoặc vô cực"
         return None
     text = str(value).strip()
