@@ -85,6 +85,10 @@ class ServingUploadApiTest(unittest.TestCase):
             )
         self.assertEqual(response.status_code, 500)
         self.assertEqual(response.get_json()["error"]["code"], "INTERNAL_ERROR")
+        upload_id = response.get_json()["error"]["fields"]["uploadId"]
+        job = client.get(f"/api/uploads/{upload_id}")
+        self.assertEqual(job.status_code, 200)
+        self.assertEqual(job.get_json()["status"], "FAILED")
 
     def test_unexpected_prediction_value_error_returns_internal_error(self) -> None:
         class BrokenPredictionService(FakePredictionService):

@@ -11,6 +11,7 @@ from src.serving.mongo_repository import InMemoryRepository
 from src.serving.prediction_service import PredictionValidationError
 from src.serving.upload_service import (
     UploadInvalidCsvError,
+    UploadProcessingError,
     UploadService,
     UploadTooManyRowsError,
 )
@@ -105,25 +106,29 @@ class UploadServiceTest(unittest.TestCase):
         self.assertEqual(source.reads, 4)
         self.assertEqual(prediction.calls, 0)
 
-    def test_unexpected_model_error_propagates_without_saving_upload_result(self) -> None:
+    def test_inference_failure_updates_processing_job_to_failed(self) -> None:
         class BrokenPredictionService(FakePredictionService):
             def predict(self, row, *, source):
                 raise RuntimeError("model backend unavailable")
 
         class TrackingRepository(InMemoryRepository):
-            upload_job_calls = 0
+            jobs = []
 
             def save_upload_job(self, row):
-                self.upload_job_calls += 1
+                self.jobs.append(dict(row))
                 return super().save_upload_job(row)
 
         repository = TrackingRepository()
         with tempfile.TemporaryDirectory() as directory:
             service = UploadService(BrokenPredictionService(), repository, Path(directory), max_rows=10)
-            with self.assertRaisesRegex(RuntimeError, "model backend unavailable"):
+            with self.assertRaises(UploadProcessingError) as raised:
                 service.process(FIXTURE, original_filename="customers.csv")
-            self.assertFalse((Path(directory) / "uploads").exists())
-        self.assertEqual(repository.upload_job_calls, 0)
+
+        self.assertEqual(raised.exception.upload_id, repository.jobs[0]["uploadId"])
+        self.assertEqual(repository.jobs[0]["status"], "PROCESSING")
+        self.assertEqual(repository.jobs[0]["successRows"], 0)
+        self.assertEqual(repository.jobs[-1]["status"], "FAILED")
+        self.assertIn("model backend unavailable", repository.jobs[-1]["error"])
 
     def test_mid_save_failure_removes_predictions_and_saves_failed_job(self) -> None:
         class BrokenRepository(InMemoryRepository):
@@ -154,6 +159,36 @@ class UploadServiceTest(unittest.TestCase):
         self.assertEqual(failed["totalRows"], 2)
         self.assertEqual(failed["successRows"], 2)
         self.assertIn("database unavailable", failed["error"])
+
+    def test_cleanup_failure_records_cleanup_required(self) -> None:
+        class BrokenRepository(InMemoryRepository):
+            prediction_calls = 0
+            latest_upload_id = ""
+
+            def save_web_prediction(self, row):
+                self.prediction_calls += 1
+                if self.prediction_calls == 2:
+                    raise RuntimeError("database unavailable")
+                return super().save_web_prediction(row)
+
+            def delete_web_predictions_by_upload(self, upload_id):
+                raise RuntimeError("cleanup unavailable")
+
+            def save_upload_job(self, row):
+                self.latest_upload_id = row["uploadId"]
+                return super().save_upload_job(row)
+
+        repository = BrokenRepository()
+        content = FIXTURE.read_text(encoding="utf-8").replace("bad-001,Male,0,No,No,-1", "bad-001,Male,0,No,No,1")
+        with tempfile.TemporaryDirectory() as directory:
+            service = UploadService(FakePredictionService(), repository, Path(directory), max_rows=10)
+            with self.assertRaises(UploadProcessingError) as raised:
+                service.process(io.StringIO(content), original_filename="customers.csv")
+
+        self.assertTrue(raised.exception.cleanup_required)
+        failed = repository.get_upload_job(repository.latest_upload_id)
+        self.assertTrue(failed["cleanupRequired"])
+        self.assertIn("cleanup unavailable", failed["cleanupError"])
 
 
 if __name__ == "__main__":

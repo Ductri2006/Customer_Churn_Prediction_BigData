@@ -26,6 +26,23 @@ class UploadInvalidCsvError(ValueError):
     """Raised for malformed, undecodable, or schema-invalid CSV input."""
 
 
+class UploadProcessingError(RuntimeError):
+    """Carries a queryable upload id when processing fails after job creation."""
+
+    def __init__(
+        self,
+        upload_id: str,
+        message: str,
+        *,
+        cleanup_required: bool = False,
+        cleanup_error: str = "",
+    ) -> None:
+        self.upload_id = upload_id
+        self.cleanup_required = cleanup_required
+        self.cleanup_error = cleanup_error
+        super().__init__(message)
+
+
 class UploadService:
     def __init__(
         self,
@@ -47,6 +64,23 @@ class UploadService:
     ) -> dict[str, Any]:
         upload_id = str(uuid4())
         rows = self._read_rows(csv_source)
+        created_at = utc_now_iso()
+        model_version = str(
+            getattr(self.prediction_service, "metadata", {}).get("modelVersion", "")
+        )
+        initial_job = {
+            "uploadId": upload_id,
+            "originalFilename": original_filename,
+            "modelVersion": model_version,
+            "status": "PROCESSING",
+            "totalRows": len(rows),
+            "successRows": 0,
+            "rejectedRows": 0,
+            "rejectionReasons": {},
+            "createdAt": created_at,
+            "completedAt": None,
+        }
+        self.repository.save_upload_job(initial_job)
 
         rejected: list[dict[str, Any]] = []
         predictions: list[dict[str, Any]] = []
@@ -66,6 +100,27 @@ class UploadService:
                     }
                 )
                 continue
+            except Exception as error:
+                failed_job = {
+                    **initial_job,
+                    "status": "FAILED",
+                    "successRows": len(predictions),
+                    "rejectedRows": len(rejected),
+                    "rejectionReasons": dict(reasons),
+                    "error": str(error) or error.__class__.__name__,
+                    "completedAt": utc_now_iso(),
+                }
+                try:
+                    self.repository.save_upload_job(failed_job)
+                except Exception as failed_job_error:
+                    raise UploadProcessingError(
+                        upload_id,
+                        str(failed_job_error) or failed_job_error.__class__.__name__,
+                    ) from failed_job_error
+                raise UploadProcessingError(
+                    upload_id,
+                    str(error) or error.__class__.__name__,
+                ) from error
             prediction = dict(prediction)
             prediction["uploadId"] = upload_id
             predictions.append(prediction)
@@ -73,8 +128,6 @@ class UploadService:
         total = len(rows)
         successes = len(predictions)
         status = "SUCCESS" if not rejected else "PARTIAL_SUCCESS" if successes else "FAILED"
-        created_at = utc_now_iso()
-        model_version = str(getattr(self.prediction_service, "metadata", {}).get("modelVersion", ""))
         job_base = {
             "uploadId": upload_id,
             "originalFilename": original_filename,
@@ -85,9 +138,6 @@ class UploadService:
             "rejectionReasons": dict(reasons),
             "createdAt": created_at,
         }
-        self.repository.save_upload_job(
-            {**job_base, "status": "PROCESSING", "completedAt": None}
-        )
         try:
             rejected_path = self._write_rejected(upload_id, rejected)
             for prediction in predictions:
@@ -95,21 +145,39 @@ class UploadService:
             job = {**job_base, "status": status, "completedAt": utc_now_iso()}
             self.repository.save_upload_job(job)
         except Exception as error:
+            cleanup_required = False
+            cleanup_error = ""
             try:
                 self.repository.delete_web_predictions_by_upload(upload_id)
-            except Exception:
-                pass
+            except Exception as cleanup_failure:
+                cleanup_required = True
+                cleanup_error = (
+                    str(cleanup_failure) or cleanup_failure.__class__.__name__
+                )
             failed_job = {
                 **job_base,
                 "status": "FAILED",
                 "error": str(error) or error.__class__.__name__,
                 "completedAt": utc_now_iso(),
             }
+            if cleanup_required:
+                failed_job["cleanupRequired"] = True
+                failed_job["cleanupError"] = cleanup_error
             try:
                 self.repository.save_upload_job(failed_job)
             except Exception as failed_job_error:
-                raise failed_job_error from error
-            raise
+                raise UploadProcessingError(
+                    upload_id,
+                    str(failed_job_error) or failed_job_error.__class__.__name__,
+                    cleanup_required=cleanup_required,
+                    cleanup_error=cleanup_error,
+                ) from failed_job_error
+            raise UploadProcessingError(
+                upload_id,
+                str(error) or error.__class__.__name__,
+                cleanup_required=cleanup_required,
+                cleanup_error=cleanup_error,
+            ) from error
         return {**job, "rejectedPath": str(rejected_path)}
 
     def _read_rows(self, source: Path | str | TextIO | BinaryIO) -> list[dict[str, str]]:

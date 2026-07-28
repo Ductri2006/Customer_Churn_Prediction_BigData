@@ -16,6 +16,7 @@ from src.serving.mongo_repository import PyMongoRepository, Repository
 from src.serving.prediction_service import PredictionService, PredictionValidationError
 from src.serving.upload_service import (
     UploadInvalidCsvError,
+    UploadProcessingError,
     UploadService,
     UploadTooManyRowsError,
 )
@@ -220,6 +221,16 @@ def create_app(
             return api_error("MAX_ROWS_EXCEEDED", str(error), 400)
         except UploadInvalidCsvError as error:
             return api_error("INVALID_CSV", str(error), 400)
+        except UploadProcessingError as error:
+            return api_error(
+                "INTERNAL_ERROR",
+                "Loi noi bo may chu",
+                500,
+                fields={
+                    "uploadId": error.upload_id,
+                    "cleanupRequired": error.cleanup_required,
+                },
+            )
         return jsonify(public_upload_job(result)), 201
 
     @app.get("/api/uploads/<upload_id>")
