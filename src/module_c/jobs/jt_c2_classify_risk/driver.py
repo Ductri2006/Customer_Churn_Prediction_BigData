@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from src.common.constants import PREDICTION_DETAIL_COLUMNS
+from src.common.exceptions import ContractError
 from src.common.io_utils import validate_identifier, write_csv_atomic, write_json_atomic
 from src.common.model_artifact import load_model_artifact
 from src.common.time_utils import utc_now_iso
@@ -31,6 +32,10 @@ def run_c2(
     expected_model_version: str | None = None,
 ) -> dict[str, Any]:
     validate_identifier(run_id, "run_id")
+    if not (scored_csv.parent / "_SUCCESS").is_file():
+        raise ContractError(
+            f"JT-C2 input is not a committed JT-C1 output: {scored_csv.parent}"
+        )
     _, metadata = load_model_artifact(
         model_artifact,
         expected_model_version=expected_model_version,

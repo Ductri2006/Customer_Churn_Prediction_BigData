@@ -53,3 +53,9 @@ C3 nhận manifest của C1 và C2 theo cùng `runId`/`modelVersion`/threshold. 
 ## Ghi chú Hadoop
 
 Tên JT-C1…C3 là logical MapReduce jobs, không phải ba JobTracker daemon vật lý. `mapper.py`, `combiner.py`, `partitioner.py`, `reducer.py` tách logic đúng stage. Local driver hiện thực thi cùng contract trong một process để phát triển và test. Trong Hadoop 3, driver tương ứng job/application, còn task code chạy trong containers do YARN quản lý.
+
+Triển khai cluster dùng các entrypoint `src/module_c/hadoop/` qua Hadoop
+Streaming. `ChurnPartitioner.java` ánh xạ `RESULT → R0`, `RISK → R1`,
+`DETAIL → R2`; `SCORED` được hash ổn định theo `customerID`. Script
+`scripts/hdfs/run_huy_hadoop_streaming.ps1` điều phối HDFS staging, ba job,
+postprocess contract và atomic rename sang run path cuối.

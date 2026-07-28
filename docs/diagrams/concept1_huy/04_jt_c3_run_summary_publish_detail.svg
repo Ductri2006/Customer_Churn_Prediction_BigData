@@ -1,0 +1,149 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1900" height="1100" viewBox="0 0 1900 1100" role="img" aria-labelledby="title desc">
+  <title id="title">JT-C3 - Run Summary and Publish</title>
+  <desc id="desc">Detailed Concept 1 JT-C3 flow with clear manifest inputs, sequential reconciliation checks, failure path, and atomic publish.</desc>
+  <defs>
+    <style>
+      .title{font:700 34px Arial,sans-serif;fill:#172033}
+      .subtitle{font:400 18px Arial,sans-serif;fill:#526079}
+      .section{font:700 20px Arial,sans-serif;fill:#172033}
+      .node-title{font:700 18px Arial,sans-serif;fill:#172033}
+      .body{font:400 15px Arial,sans-serif;fill:#29364d}
+      .box{stroke-width:2}
+      .yellow{fill:#fff4c2;stroke:#d9a900}
+      .green{fill:#e9f8ee;stroke:#2e9152}
+      .red{fill:#f8cecc;stroke:#b85450}
+      .gray{fill:#f5f7fa;stroke:#9aa7ba}
+      .cyan{fill:#e7f7fb;stroke:#23869c}
+      .orange{fill:#ffe6cc;stroke:#d79b00}
+      .arrow{fill:none;stroke:#526079;stroke-width:3;marker-end:url(#arrow)}
+      .ok{fill:none;stroke:#2e9152;stroke-width:3;marker-end:url(#ok-arrow)}
+      .bad{fill:none;stroke:#b85450;stroke-width:3;marker-end:url(#bad-arrow)}
+      .red-branch{fill:none;stroke:#b85450;stroke-width:3}
+      .pass{fill:none;stroke:#23869c;stroke-width:3;stroke-dasharray:8 6;marker-end:url(#cyan-arrow)}
+      .branch{fill:none;stroke:#526079;stroke-width:3}
+    </style>
+    <marker id="arrow" markerWidth="12" markerHeight="12" refX="10" refY="4" orient="auto"><path d="M0,0 L0,8 L10,4 z" fill="#526079"/></marker>
+    <marker id="ok-arrow" markerWidth="12" markerHeight="12" refX="10" refY="4" orient="auto"><path d="M0,0 L0,8 L10,4 z" fill="#2e9152"/></marker>
+    <marker id="bad-arrow" markerWidth="12" markerHeight="12" refX="10" refY="4" orient="auto"><path d="M0,0 L0,8 L10,4 z" fill="#b85450"/></marker>
+    <marker id="cyan-arrow" markerWidth="12" markerHeight="12" refX="10" refY="4" orient="auto"><path d="M0,0 L0,8 L10,4 z" fill="#23869c"/></marker>
+  </defs>
+
+  <rect width="1900" height="1100" fill="#ffffff"/>
+  <text x="50" y="52" class="title">CONCEPT 1 — MODULE C — JT-C3: RUN SUMMARY &amp; PUBLISH</text>
+  <text x="50" y="86" class="subtitle">Normalize manifests → shuffle by runId → reconcile counters → summary → atomic publish</text>
+
+  <rect x="50" y="125" width="300" height="145" rx="12" class="box yellow"/>
+  <text x="72" y="161" class="node-title">C1 MANIFEST</text>
+  <text x="72" y="194" class="body">inputRows • scoredRows</text>
+  <text x="72" y="225" class="body">rejectedRows • modelVersion</text>
+
+  <rect x="400" y="125" width="300" height="145" rx="12" class="box yellow"/>
+  <text x="422" y="161" class="node-title">C2 MANIFEST</text>
+  <text x="422" y="194" class="body">classificationCounts</text>
+  <text x="422" y="225" class="body">riskCounts • threshold</text>
+
+  <rect x="750" y="125" width="300" height="145" rx="12" class="box cyan"/>
+  <text x="772" y="161" class="node-title">C2 DETAILS</text>
+  <text x="772" y="194" class="body">prediction_detail.csv</text>
+  <text x="772" y="225" class="body">Pass-through đến publish</text>
+
+  <rect x="1100" y="125" width="300" height="145" rx="12" class="box cyan"/>
+  <text x="1122" y="161" class="node-title">C1 REJECTED</text>
+  <text x="1122" y="194" class="body">prediction_rejected.csv</text>
+  <text x="1122" y="225" class="body">Pass-through đến publish</text>
+
+  <rect x="1450" y="125" width="400" height="145" rx="12" class="box green"/>
+  <text x="1472" y="161" class="node-title">DEPENDENCY GATE</text>
+  <text x="1472" y="194" class="body">C1 _SUCCESS + C2 _SUCCESS</text>
+  <text x="1472" y="225" class="body">Required paths tồn tại</text>
+
+  <rect x="50" y="335" width="1800" height="330" rx="14" class="box green"/>
+  <text x="75" y="370" class="section">MAP → PARTITION/SHUFFLE → REDUCE</text>
+
+  <rect x="85" y="415" width="250" height="135" rx="10" class="box gray"/>
+  <text x="107" y="451" class="node-title">Map normalize</text>
+  <text x="107" y="485" class="body">Read C1/C2 manifests</text>
+  <text x="107" y="516" class="body">Emit RUN | runId metrics</text>
+
+  <rect x="375" y="415" width="250" height="135" rx="10" class="box gray"/>
+  <text x="397" y="451" class="node-title">Identity check</text>
+  <text x="397" y="485" class="body">Cùng runId/modelVersion</text>
+  <text x="397" y="516" class="body">Cùng threshold</text>
+
+  <rect x="665" y="415" width="250" height="135" rx="10" class="box gray"/>
+  <text x="687" y="451" class="node-title">Shuffle by runId</text>
+  <text x="687" y="485" class="body">Cùng run → Reducer R0</text>
+  <text x="687" y="516" class="body">Không join chéo runs</text>
+
+  <rect x="955" y="415" width="250" height="135" rx="10" class="box gray"/>
+  <text x="977" y="451" class="node-title">Check 1</text>
+  <text x="977" y="485" class="body">inputRows = scoredRows</text>
+  <text x="977" y="516" class="body">+ rejectedRows</text>
+
+  <rect x="1245" y="415" width="250" height="135" rx="10" class="box gray"/>
+  <text x="1267" y="451" class="node-title">Check 2</text>
+  <text x="1267" y="485" class="body">scoredRows =</text>
+  <text x="1267" y="516" class="body">CHURN + STAY</text>
+
+  <rect x="1535" y="415" width="250" height="135" rx="10" class="box gray"/>
+  <text x="1557" y="451" class="node-title">Check 3</text>
+  <text x="1557" y="485" class="body">scoredRows =</text>
+  <text x="1557" y="516" class="body">HIGH + MEDIUM + LOW</text>
+
+  <path d="M200 270 V305 H210" class="branch"/>
+  <path d="M550 270 V305 H210" class="branch"/>
+  <path d="M210 305 V415" class="arrow"/>
+  <path d="M1650 270 V320 H500 V415" class="arrow"/>
+  <path d="M335 482 H375" class="arrow"/>
+  <path d="M625 482 H665" class="arrow"/>
+  <path d="M915 482 H955" class="arrow"/>
+  <path d="M1205 482 H1245" class="ok"/>
+  <path d="M1495 482 H1535" class="ok"/>
+
+  <rect x="930" y="585" width="360" height="55" rx="10" class="box red"/>
+  <text x="963" y="620" class="node-title">Sai bất kỳ check → FAIL, cleanup staging</text>
+  <path d="M1080 550 V570 H1110" class="red-branch"/>
+  <path d="M1370 550 V570 H1110" class="red-branch"/>
+  <path d="M1660 550 V570 H1110" class="red-branch"/>
+  <path d="M1110 570 V585" class="bad"/>
+
+  <rect x="1425" y="700" width="360" height="100" rx="12" class="box green"/>
+  <text x="1448" y="737" class="node-title">CREATE RUN SUMMARY</text>
+  <text x="1448" y="771" class="body">Totals • distributions • output locations</text>
+  <path d="M1660 550 V700" class="ok"/>
+
+  <rect x="50" y="700" width="1280" height="100" rx="12" class="box cyan"/>
+  <text x="75" y="737" class="node-title">PASS-THROUGH DATA</text>
+  <text x="75" y="771" class="body">C2 prediction details và C1 rejected records được giữ nguyên để publish.</text>
+  <path d="M900 270 V295 H40 V680 H400 V700" class="pass"/>
+  <path d="M1250 270 V310 H55 V665 H900 V700" class="pass"/>
+
+  <rect x="50" y="850" width="1800" height="165" rx="14" class="box cyan"/>
+  <text x="75" y="886" class="section">TT-C3-O — ATOMIC PUBLISH</text>
+
+  <rect x="85" y="915" width="300" height="70" rx="10" class="box gray"/>
+  <text x="107" y="946" class="node-title">/module-c/details/</text>
+  <text x="107" y="972" class="body">prediction_detail.csv</text>
+
+  <rect x="430" y="915" width="370" height="70" rx="10" class="box gray"/>
+  <text x="452" y="946" class="node-title">/module-c/summary/</text>
+  <text x="452" y="972" class="body">prediction_summary.json + counts</text>
+
+  <rect x="845" y="915" width="300" height="70" rx="10" class="box gray"/>
+  <text x="867" y="946" class="node-title">/module-c/rejected/</text>
+  <text x="867" y="972" class="body">prediction_rejected.csv</text>
+
+  <rect x="1190" y="915" width="300" height="70" rx="10" class="box yellow"/>
+  <text x="1212" y="946" class="node-title">manifest + _SUCCESS</text>
+  <text x="1212" y="972" class="body">Rename staging → runId</text>
+
+  <rect x="1535" y="915" width="280" height="70" rx="10" class="box orange"/>
+  <text x="1557" y="946" class="node-title">MODULE D</text>
+  <text x="1557" y="972" class="body">Đọc published outputs</text>
+
+  <path d="M1605 800 V825 H950 V850" class="ok"/>
+  <path d="M690 800 V850" class="pass"/>
+  <path d="M1490 950 H1535" class="arrow"/>
+
+  <text x="50" y="1070" class="subtitle">C3 không publish khi reconciliation sai; HDFS là batch source of truth.</text>
+</svg>

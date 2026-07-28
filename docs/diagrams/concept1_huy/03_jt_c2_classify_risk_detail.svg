@@ -1,0 +1,129 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1900" height="1100" viewBox="0 0 1900 1100" role="img" aria-labelledby="title desc">
+  <title id="title">JT-C2 - Classify and Risk Aggregation</title>
+  <desc id="desc">Detailed Concept 1 JT-C2 flow with three aligned result, risk, and detail lanes.</desc>
+  <defs>
+    <style>
+      .title{font:700 34px Arial,sans-serif;fill:#172033}
+      .subtitle{font:400 18px Arial,sans-serif;fill:#526079}
+      .section{font:700 20px Arial,sans-serif;fill:#172033}
+      .node-title{font:700 18px Arial,sans-serif;fill:#172033}
+      .body{font:400 15px Arial,sans-serif;fill:#29364d}
+      .mono{font:400 14px Consolas,monospace;fill:#29364d}
+      .box{stroke-width:2}
+      .yellow{fill:#fff4c2;stroke:#d9a900}
+      .purple{fill:#f0eaff;stroke:#7857bd}
+      .green{fill:#e9f8ee;stroke:#2e9152}
+      .gray{fill:#f5f7fa;stroke:#9aa7ba}
+      .cyan{fill:#e7f7fb;stroke:#23869c}
+      .arrow{fill:none;stroke:#526079;stroke-width:3;marker-end:url(#arrow)}
+      .purple-arrow{fill:none;stroke:#7857bd;stroke-width:3;stroke-dasharray:8 6;marker-end:url(#purple)}
+      .branch{fill:none;stroke:#526079;stroke-width:3}
+    </style>
+    <marker id="arrow" markerWidth="12" markerHeight="12" refX="10" refY="4" orient="auto"><path d="M0,0 L0,8 L10,4 z" fill="#526079"/></marker>
+    <marker id="purple" markerWidth="12" markerHeight="12" refX="10" refY="4" orient="auto"><path d="M0,0 L0,8 L10,4 z" fill="#7857bd"/></marker>
+  </defs>
+
+  <rect width="1900" height="1100" fill="#ffffff"/>
+  <text x="50" y="52" class="title">CONCEPT 1 — MODULE C — JT-C2: CLASSIFY &amp; RISK</text>
+  <text x="50" y="86" class="subtitle">Validate → đọc threshold artifact → classify → risk → ba lane RESULT / RISK / DETAIL</text>
+
+  <rect x="50" y="125" width="300" height="160" rx="12" class="box yellow"/>
+  <text x="72" y="161" class="node-title">C1 SCORED INPUT</text>
+  <text x="72" y="194" class="mono">scored_detail.csv</text>
+  <text x="72" y="225" class="body">runId • modelVersion</text>
+  <text x="72" y="254" class="body">customerID • probability</text>
+
+  <rect x="400" y="125" width="280" height="160" rx="12" class="box gray"/>
+  <text x="422" y="161" class="node-title">Map validate</text>
+  <text x="422" y="194" class="body">runId/modelVersion khớp</text>
+  <text x="422" y="225" class="body">probability finite</text>
+  <text x="422" y="254" class="body">0 ≤ p ≤ 1</text>
+
+  <rect x="730" y="125" width="280" height="160" rx="12" class="box gray"/>
+  <text x="752" y="161" class="node-title">Map classify</text>
+  <text x="752" y="194" class="body">p ≥ artifact.threshold</text>
+  <text x="752" y="225" class="body">→ CHURN</text>
+  <text x="752" y="254" class="body">ngược lại → STAY</text>
+
+  <rect x="1060" y="125" width="280" height="160" rx="12" class="box gray"/>
+  <text x="1082" y="161" class="node-title">Map risk</text>
+  <text x="1082" y="194" class="body">HIGH: p ≥ 0.70</text>
+  <text x="1082" y="225" class="body">MEDIUM: p ≥ 0.40</text>
+  <text x="1082" y="254" class="body">LOW: p &lt; 0.40</text>
+
+  <rect x="1390" y="125" width="460" height="160" rx="12" class="box green"/>
+  <text x="1412" y="161" class="node-title">Map emit</text>
+  <text x="1412" y="194" class="body">RESULT | label → 1</text>
+  <text x="1412" y="225" class="body">RISK | level → 1</text>
+  <text x="1412" y="254" class="body">DETAIL | customerID → enriched row</text>
+
+  <path d="M350 205 H400" class="arrow"/>
+  <path d="M680 205 H730" class="arrow"/>
+  <path d="M1010 205 H1060" class="arrow"/>
+  <path d="M1340 205 H1390" class="arrow"/>
+
+  <rect x="730" y="315" width="280" height="100" rx="12" class="box purple"/>
+  <text x="752" y="350" class="node-title">ARTIFACT METADATA</text>
+  <text x="752" y="383" class="body">threshold • modelVersion</text>
+  <path d="M870 315 V285" class="purple-arrow"/>
+
+  <rect x="50" y="455" width="1800" height="410" rx="14" class="box green"/>
+  <text x="75" y="490" class="section">COMBINER → PARTITION/SHUFFLE → REDUCE</text>
+
+  <rect x="145" y="525" width="430" height="95" rx="10" class="box gray"/>
+  <text x="167" y="560" class="node-title">RESULT lane — Combiner</text>
+  <text x="167" y="592" class="body">Cộng CHURN/STAY counters cục bộ</text>
+
+  <rect x="735" y="525" width="430" height="95" rx="10" class="box gray"/>
+  <text x="757" y="560" class="node-title">RISK lane — Combiner</text>
+  <text x="757" y="592" class="body">Cộng HIGH/MEDIUM/LOW counters cục bộ</text>
+
+  <rect x="1325" y="525" width="430" height="95" rx="10" class="box gray"/>
+  <text x="1347" y="560" class="node-title">DETAIL lane — Pass-through</text>
+  <text x="1347" y="592" class="body">Không gộp và không làm mất record</text>
+
+  <path d="M1620 285 V440" class="branch"/>
+  <path d="M360 440 H1620" class="branch"/>
+  <path d="M360 440 V525" class="arrow"/>
+  <path d="M950 440 V525" class="arrow"/>
+  <path d="M1540 440 V525" class="arrow"/>
+
+  <rect x="145" y="655" width="430" height="70" rx="10" class="box gray"/>
+  <text x="167" y="698" class="node-title">Partition RESULT → Reducer R0</text>
+
+  <rect x="735" y="655" width="430" height="70" rx="10" class="box gray"/>
+  <text x="757" y="698" class="node-title">Partition RISK → Reducer R1</text>
+
+  <rect x="1325" y="655" width="430" height="70" rx="10" class="box gray"/>
+  <text x="1347" y="698" class="node-title">Partition DETAIL → Reducer R2</text>
+
+  <path d="M360 620 V655" class="arrow"/>
+  <path d="M950 620 V655" class="arrow"/>
+  <path d="M1540 620 V655" class="arrow"/>
+
+  <rect x="145" y="760" width="430" height="80" rx="10" class="box green"/>
+  <text x="167" y="795" class="node-title">R0 — classification_counts.json</text>
+  <text x="167" y="823" class="body">CHURN + STAY</text>
+
+  <rect x="735" y="760" width="430" height="80" rx="10" class="box green"/>
+  <text x="757" y="795" class="node-title">R1 — risk_summary.json</text>
+  <text x="757" y="823" class="body">HIGH + MEDIUM + LOW</text>
+
+  <rect x="1325" y="760" width="430" height="80" rx="10" class="box green"/>
+  <text x="1347" y="795" class="node-title">R2 — prediction_detail.csv</text>
+  <text x="1347" y="823" class="body">prediction + riskLevel</text>
+
+  <path d="M360 725 V760" class="arrow"/>
+  <path d="M950 725 V760" class="arrow"/>
+  <path d="M1540 725 V760" class="arrow"/>
+
+  <rect x="50" y="915" width="1800" height="105" rx="12" class="box cyan"/>
+  <text x="75" y="952" class="node-title">C2 OUTPUT COMMITTER — manifest + _SUCCESS</text>
+  <text x="75" y="987" class="body">scoredRows = CHURN + STAY = HIGH + MEDIUM + LOW • threshold luôn đọc từ model artifact</text>
+
+  <path d="M360 840 V880 H950 V915" class="arrow"/>
+  <path d="M950 840 V915" class="arrow"/>
+  <path d="M1540 840 V880 H950" class="branch"/>
+
+  <text x="50" y="1068" class="subtitle">JT-C2 chỉ chạy sau JT-C1 _SUCCESS; output của C2 là input bắt buộc cho JT-C3.</text>
+</svg>

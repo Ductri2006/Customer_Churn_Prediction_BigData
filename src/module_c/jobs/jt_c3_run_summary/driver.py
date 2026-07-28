@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any
 
 from src.common.io_utils import read_json, validate_identifier, write_json_atomic
+from src.common.exceptions import ContractError
 from src.common.time_utils import utc_now_iso
 from src.module_c.jobs.jt_c3_run_summary.mapper import normalize_manifests
 from src.module_c.jobs.jt_c3_run_summary.reducer import reduce_run
@@ -21,6 +22,11 @@ def run_c3(
     output_locations: dict[str, str],
 ) -> dict[str, Any]:
     validate_identifier(run_id, "run_id")
+    for manifest_path in (c1_manifest_path, c2_manifest_path):
+        if not (manifest_path.parent / "_SUCCESS").is_file():
+            raise ContractError(
+                f"JT-C3 input is not a committed upstream output: {manifest_path.parent}"
+            )
     c1_manifest = read_json(c1_manifest_path)
     c2_manifest = read_json(c2_manifest_path)
     if c1_manifest["runId"] != run_id or c2_manifest["runId"] != run_id:

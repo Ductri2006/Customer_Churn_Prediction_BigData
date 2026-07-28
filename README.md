@@ -21,7 +21,7 @@ Module B không được mô tả như Hadoop MapReduce vì code thực tế là
 - **JT-C2 Classify & Risk:** đọc threshold từ artifact, tạo `CHURN/STAY`, gán `HIGH/MEDIUM/LOW`, tổng hợp counters và ghi prediction detail.
 - **JT-C3 Run Summary & Publish:** đối soát counters, tạo `prediction_summary.json`, chỉ publish cả run sau khi tất cả job thành công.
 
-Mỗi logical job có `driver.py`, `mapper.py`, `partitioner.py`, `reducer.py`; C1/C2 có `combiner.py` cho local counters. Code hiện cung cấp local runner có cùng contract dữ liệu để chạy và kiểm thử không cần cụm Hadoop. Khi triển khai Hadoop Streaming, các stage này là lõi logic để bọc stdin/stdout, còn HDFS là nơi fetch/publish.
+Mỗi logical job có `driver.py`, `mapper.py`, `partitioner.py`, `reducer.py`; C1/C2 có `combiner.py` cho local counters. Local runner giữ vòng lặp phát triển nhanh. Các entrypoint trong `src/module_c/hadoop/` triển khai giao thức stdin/stdout thật cho Hadoop Streaming; Java `ChurnPartitioner` đảm bảo lane reducer ổn định và orchestrator HDFS publish bằng staging + rename nguyên tử.
 
 ## Cấu trúc chính
 
@@ -130,6 +130,46 @@ python -m src.module_c.jobs.jt_c2_classify_risk.driver --help
 python -m src.module_c.jobs.jt_c3_run_summary.driver --help
 ```
 
+## Chạy Concept 1 trên HDFS + Hadoop Streaming
+
+Điều kiện trên mọi worker:
+
+- Python 3.10+;
+- `numpy`, `pandas`, `scikit-learn`, `joblib` đúng version contract;
+- Hadoop 3 và Hadoop Streaming JAR;
+- `HADOOP_CONF_DIR` trỏ tới cấu hình cluster có `fs.defaultFS=hdfs://...`
+  hoặc `viewfs://...` (script chủ động từ chối `file:///`);
+- Module A đã publish `train.csv`, `test.csv` và `_SUCCESS`.
+
+Ví dụ chạy toàn bộ phần của Huy:
+
+```powershell
+.\scripts\hdfs\run_huy_hadoop_streaming.ps1 `
+  -HdfsTrainPath /customer-churn/module-a/data-001/train/train.csv `
+  -HdfsBatchPath /customer-churn/module-a/data-001/test/test.csv `
+  -HdfsModuleASuccessPath /customer-churn/module-a/data-001/_SUCCESS `
+  -HdfsModelDirectory /customer-churn/models/churn-lr-v1 `
+  -HdfsRunDirectory /customer-churn/module-c/batch-001 `
+  -TrainingRunId train-001 `
+  -ModelVersion churn-lr-v1 `
+  -PredictionRunId batch-001
+```
+
+Orchestrator thực hiện:
+
+1. kiểm tra Module A `_SUCCESS`;
+2. fetch HDFS TRAIN và chạy B1–B4;
+3. publish model bằng HDFS staging + atomic rename;
+4. chạy ba Hadoop Streaming jobs JT-C1 → JT-C2 → JT-C3;
+5. kiểm tra counters/manifests;
+6. chỉ tạo Module C `_SUCCESS` và rename sang run path cuối khi toàn bộ chuỗi thành công.
+
+Batch không có cột `Churn` dùng thêm `-BatchWithoutActual`.
+
+Không dùng `scripts/hdfs/publish_huy_outputs.ps1` để ghi đè run. Script này chỉ
+dành cho việc publish một local run đã hoàn tất và cũng từ chối HDFS destination
+đã tồn tại.
+
 ## Kiểm thử
 
 ```powershell
@@ -145,6 +185,8 @@ Các test bao phủ:
 - boundary threshold và risk;
 - batch có/không có `actual`;
 - bad row đi rejected;
+- giao thức Streaming C1 mapper/reducer → C2 mapper/combiner/reducer →
+  C3 mapper/reducer và các reconciliation invariant;
 - các tổng `input = scored + rejected`, `scored = CHURN + STAY`, `scored = HIGH + MEDIUM + LOW`.
 
 ## Contracts và sơ đồ
@@ -156,3 +198,4 @@ Các test bao phủ:
 - [Nguồn Mermaid](docs/diagrams/huy-module-b-c-workflow.mmd)
 - [Module B draw.io](docs/diagrams/03_module_b_model_training.drawio)
 - [Module C draw.io](docs/diagrams/04_module_c_batch_prediction.drawio)
+- [Bộ sơ đồ Concept 1 chi tiết của Huy](docs/diagrams/concept1_huy/README.md)

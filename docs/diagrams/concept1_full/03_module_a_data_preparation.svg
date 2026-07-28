@@ -1,0 +1,165 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2400" height="1500" viewBox="0 0 2400 1500" role="img" aria-labelledby="title desc">
+  <title id="title">Module A data preparation detailed HDFS and MapReduce flow</title>
+  <desc id="desc">Detailed flow for JT-A1 validation, JT-A2 deterministic split, JT-A3 quality report, and committed HDFS outputs.</desc>
+  <defs>
+    <style>
+      .title{font:700 36px Arial,sans-serif;fill:#172033}
+      .subtitle{font:400 19px Arial,sans-serif;fill:#526079}
+      .section{font:700 22px Arial,sans-serif;fill:#172033}
+      .node-title{font:700 18px Arial,sans-serif;fill:#172033}
+      .body{font:400 16px Arial,sans-serif;fill:#29364d}
+      .small{font:400 14px Arial,sans-serif;fill:#526079}
+      .mono{font:400 14px Consolas,monospace;fill:#29364d}
+      .box{stroke-width:2}
+      .hdfs{fill:#fff4c2;stroke:#d9a900}
+      .mapreduce{fill:#e9f8ee;stroke:#2e9152}
+      .reject{fill:#ffeded;stroke:#c74a4a}
+      .external{fill:#f0eaff;stroke:#7857bd}
+      .neutral{fill:#f5f7fa;stroke:#9aa7ba}
+      .arrow{fill:none;stroke:#34445e;stroke-width:3.5;marker-end:url(#arrow)}
+      .reject-arrow{fill:none;stroke:#c74a4a;stroke-width:3.5;marker-end:url(#red-arrow)}
+      .dependency{fill:none;stroke:#7857bd;stroke-width:3;stroke-dasharray:9 7;marker-end:url(#purple-arrow)}
+      .divider{stroke:#c4ccd8;stroke-width:1.5}
+    </style>
+    <marker id="arrow" markerWidth="13" markerHeight="13" refX="11" refY="5" orient="auto"><path d="M0,0 L0,10 L12,5 z" fill="#34445e"/></marker>
+    <marker id="red-arrow" markerWidth="13" markerHeight="13" refX="11" refY="5" orient="auto"><path d="M0,0 L0,10 L12,5 z" fill="#c74a4a"/></marker>
+    <marker id="purple-arrow" markerWidth="13" markerHeight="13" refX="11" refY="5" orient="auto"><path d="M0,0 L0,10 L12,5 z" fill="#7857bd"/></marker>
+  </defs>
+  <rect width="2400" height="1500" fill="#ffffff"/>
+  <text x="70" y="58" class="title">CONCEPT 1 — MODULE A: DATA PREPARATION</text>
+  <text x="70" y="94" class="subtitle">HDFS RAW → JT-A1 Validate/Clean → JT-A2 Train/Test Split → JT-A3 Quality Report → committed Module A output</text>
+
+  <rect x="70" y="145" width="300" height="230" rx="14" class="box hdfs"/>
+  <text x="95" y="185" class="section">HDFS RAW</text>
+  <text x="95" y="223" class="mono">/input/raw/&lt;runId&gt;/</text>
+  <text x="95" y="255" class="mono">telco.csv</text>
+  <text x="95" y="287" class="mono">upload_manifest.json</text>
+  <text x="95" y="327" class="body">CSV 21 cột</text>
+  <text x="95" y="355" class="small">InputFormat → HDFS splits</text>
+
+  <rect x="435" y="125" width="1260" height="400" rx="16" class="box mapreduce"/>
+  <text x="460" y="166" class="section">JT-A1 — VALIDATE &amp; CLEAN</text>
+  <rect x="460" y="200" width="245" height="245" rx="11" class="box neutral"/>
+  <text x="482" y="235" class="node-title">Map M1…Mn</text>
+  <text x="482" y="269" class="body">Parse CSV record</text>
+  <text x="482" y="299" class="body">Check header / 21 columns</text>
+  <text x="482" y="329" class="body">Validate customerID</text>
+  <text x="482" y="359" class="body">Normalize categories</text>
+  <text x="482" y="389" class="body">Cast numeric fields</text>
+  <text x="482" y="421" class="small">VALID hoặc REJECTED</text>
+  <rect x="745" y="200" width="245" height="245" rx="11" class="box neutral"/>
+  <text x="767" y="235" class="node-title">Combiner</text>
+  <text x="767" y="269" class="body">Cộng error counters</text>
+  <text x="767" y="299" class="body">tại map node</text>
+  <text x="767" y="337" class="body">Không gộp</text>
+  <text x="767" y="367" class="body">customer records</text>
+  <text x="767" y="421" class="small">Optional optimization</text>
+  <rect x="1030" y="200" width="245" height="245" rx="11" class="box neutral"/>
+  <text x="1052" y="235" class="node-title">Partition / Shuffle</text>
+  <text x="1052" y="275" class="body">VALID → R0</text>
+  <text x="1052" y="310" class="body">REJECTED → R1</text>
+  <text x="1052" y="345" class="body">COUNTER → R2</text>
+  <text x="1052" y="389" class="body">Group reject reason</text>
+  <rect x="1315" y="200" width="350" height="245" rx="11" class="box neutral"/>
+  <text x="1337" y="235" class="node-title">Reducers + OutputCommitter</text>
+  <text x="1337" y="273" class="body">R0: cleaned valid rows</text>
+  <text x="1337" y="305" class="body">R1: rejected + errorReason</text>
+  <text x="1337" y="337" class="body">R2: reason counters</text>
+  <text x="1337" y="377" class="body">Commit A1 manifest</text>
+  <text x="1337" y="409" class="body">và A1 _SUCCESS</text>
+  <path d="M705 322 H745" class="arrow"/>
+  <path d="M990 322 H1030" class="arrow"/>
+  <path d="M1275 322 H1315" class="arrow"/>
+  <path d="M370 260 H435" class="arrow"/>
+
+  <rect x="1770" y="125" width="565" height="400" rx="16" class="box hdfs"/>
+  <text x="1795" y="166" class="section">HDFS A1 OUTPUT</text>
+  <text x="1795" y="204" class="mono">/module-a/&lt;runId&gt;/stage/a1/</text>
+  <text x="1820" y="241" class="mono">valid/part-*.csv</text>
+  <text x="1820" y="273" class="mono">rejected/rejected.csv</text>
+  <text x="1820" y="305" class="mono">counters/error_counts.json</text>
+  <text x="1820" y="337" class="mono">manifest.json</text>
+  <text x="1820" y="369" class="mono">_SUCCESS</text>
+  <line x1="1795" y1="394" x2="2310" y2="394" class="divider"/>
+  <text x="1795" y="429" class="body">Chỉ valid được chuyển sang JT-A2.</text>
+  <text x="1795" y="461" class="body">Rejected được giữ để A3 tổng hợp.</text>
+  <text x="1795" y="496" class="small">inputRows = validRows + invalidRows</text>
+  <path d="M1695 322 H1770" class="arrow"/>
+
+  <rect x="70" y="625" width="1560" height="340" rx="16" class="box mapreduce"/>
+  <text x="95" y="666" class="section">JT-A2 — DETERMINISTIC TRAIN / TEST SPLIT</text>
+  <text x="95" y="698" class="small">Dependency gate: A1 _SUCCESS tồn tại; input chỉ là HDFS valid.</text>
+  <rect x="95" y="735" width="330" height="165" rx="11" class="box neutral"/>
+  <text x="117" y="770" class="node-title">Map</text>
+  <text x="117" y="807" class="body">bucket = SHA256(customerID) % 100</text>
+  <text x="117" y="840" class="body">bucket &lt; 20 → TEST</text>
+  <text x="117" y="873" class="body">otherwise → TRAIN</text>
+  <rect x="475" y="735" width="300" height="165" rx="11" class="box neutral"/>
+  <text x="497" y="770" class="node-title">Partition / Shuffle</text>
+  <text x="497" y="813" class="body">TRAIN → R0</text>
+  <text x="497" y="850" class="body">TEST → R1</text>
+  <text x="497" y="880" class="small">Stable by customerID</text>
+  <rect x="825" y="735" width="350" height="165" rx="11" class="box neutral"/>
+  <text x="847" y="770" class="node-title">Reducers</text>
+  <text x="847" y="807" class="body">R0: train.csv</text>
+  <text x="847" y="840" class="body">R1: test.csv</text>
+  <text x="847" y="873" class="body">Check duplicate customerID</text>
+  <rect x="1225" y="735" width="380" height="165" rx="11" class="box neutral"/>
+  <text x="1247" y="770" class="node-title">OutputCommitter</text>
+  <text x="1247" y="807" class="body">Write train/test atomically</text>
+  <text x="1247" y="840" class="body">A2 manifest + counters</text>
+  <text x="1247" y="873" class="body">A2 _SUCCESS</text>
+  <path d="M425 817 H475" class="arrow"/>
+  <path d="M775 817 H825" class="arrow"/>
+  <path d="M1175 817 H1225" class="arrow"/>
+  <path d="M1900 525 V575 H250 V625" class="dependency"/>
+
+  <rect x="1695" y="625" width="640" height="340" rx="16" class="box hdfs"/>
+  <text x="1720" y="666" class="section">HDFS A2 OUTPUT</text>
+  <text x="1720" y="706" class="mono">/module-a/&lt;runId&gt;/</text>
+  <text x="1745" y="744" class="mono">train/train.csv</text>
+  <text x="1745" y="779" class="mono">test/test.csv</text>
+  <text x="1745" y="814" class="mono">manifests/a2.json</text>
+  <text x="1745" y="849" class="mono">stage/a2/_SUCCESS</text>
+  <line x1="1720" y1="875" x2="2310" y2="875" class="divider"/>
+  <text x="1720" y="910" class="body">TRAIN là input duy nhất của Module B.</text>
+  <text x="1720" y="940" class="body">TEST là batch input của Module C.</text>
+  <path d="M1630 817 H1695" class="arrow"/>
+
+  <rect x="70" y="1040" width="1560" height="300" rx="16" class="box mapreduce"/>
+  <text x="95" y="1081" class="section">JT-A3 — QUALITY REPORT &amp; FINAL MODULE A COMMIT</text>
+  <text x="95" y="1114" class="small">A3 chạy sau A1 và A2; quality report không được tạo trước bước này.</text>
+  <rect x="95" y="1150" width="350" height="125" rx="11" class="box neutral"/>
+  <text x="117" y="1185" class="node-title">Map</text>
+  <text x="117" y="1222" class="body">Read A1/A2 manifests</text>
+  <text x="117" y="1252" class="body">Normalize counters</text>
+  <rect x="495" y="1150" width="300" height="125" rx="11" class="box neutral"/>
+  <text x="517" y="1185" class="node-title">Combiner</text>
+  <text x="517" y="1222" class="body">Local sum by metric</text>
+  <text x="517" y="1252" class="body">and errorReason</text>
+  <rect x="845" y="1150" width="330" height="125" rx="11" class="box neutral"/>
+  <text x="867" y="1185" class="node-title">Reduce R0</text>
+  <text x="867" y="1222" class="body">Reconcile all row counts</text>
+  <text x="867" y="1252" class="body">Build cleaning_report.json</text>
+  <rect x="1225" y="1150" width="380" height="125" rx="11" class="box neutral"/>
+  <text x="1247" y="1185" class="node-title">Final OutputCommitter</text>
+  <text x="1247" y="1222" class="body">manifest.json + _SUCCESS</text>
+  <text x="1247" y="1252" class="body">Publish whole Module A run</text>
+  <path d="M445 1212 H495" class="arrow"/>
+  <path d="M795 1212 H845" class="arrow"/>
+  <path d="M1175 1212 H1225" class="arrow"/>
+  <path d="M2015 965 V1005 H250 V1040" class="dependency"/>
+
+  <rect x="1695" y="1040" width="640" height="300" rx="16" class="box hdfs"/>
+  <text x="1720" y="1081" class="section">FINAL HDFS MODULE A OUTPUT</text>
+  <text x="1720" y="1120" class="mono">train/train.csv → Module B</text>
+  <text x="1720" y="1155" class="mono">test/test.csv → Module C</text>
+  <text x="1720" y="1190" class="mono">rejected/rejected.csv → UI download</text>
+  <text x="1720" y="1225" class="mono">quality/cleaning_report.json</text>
+  <text x="1720" y="1260" class="mono">manifest.json + _SUCCESS</text>
+  <text x="1720" y="1303" class="small">Consumer không đọc output nếu thiếu final _SUCCESS.</text>
+  <path d="M1630 1212 H1695" class="arrow"/>
+
+  <rect x="70" y="1395" width="2265" height="55" rx="10" class="box external"/>
+  <text x="95" y="1430" class="body">Invariant: inputRows = validRows + invalidRows • validRows = trainRows + testRows • cùng customerID luôn vào cùng split.</text>
+</svg>

@@ -179,6 +179,7 @@ def train_model(
     save_model_artifact(output_dir / "churn_pipeline.joblib", pipeline, metadata)
     write_json_atomic(output_dir / "model_manifest.json", metadata)
     write_json_atomic(output_dir / "metrics.json", metrics)
+    (output_dir / "_SUCCESS").touch()
     return metadata
 
 
