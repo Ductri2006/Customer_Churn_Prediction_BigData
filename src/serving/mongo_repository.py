@@ -53,7 +53,14 @@ _PREDICTION_FIELDS = (
     "featureSnapshot",
     "createdAt",
 )
-_FILTER_FIELDS = ("prediction", "riskLevel", "Contract", "InternetService", "PaymentMethod")
+_FILTER_FIELDS = (
+    "prediction",
+    "riskLevel",
+    "Churn",
+    "Contract",
+    "InternetService",
+    "PaymentMethod",
+)
 _RISK_LEVELS = ("HIGH", "MEDIUM", "LOW")
 
 

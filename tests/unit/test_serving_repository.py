@@ -34,6 +34,10 @@ class ServingRepositoryTest(unittest.TestCase):
         by_id = {row["customerID"]: row for row in rows}
         self.assertEqual(by_id["c-2"]["prediction"], "")
 
+    def test_search_filters_clean_customer_by_churn(self) -> None:
+        rows = self.repository.search_serving_customers("run-1", {"Churn": "Yes"})
+        self.assertEqual([row["customerID"] for row in rows], ["c-1"])
+
     def test_web_prediction_does_not_change_batch_overview(self) -> None:
         self.repository.save_web_prediction(
             {
