@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}Dự đoán | Churn Predictor{% endblock %}
+{% block content %}
+<section class="page-card">
+  <p class="eyebrow">MÔ HÌNH DỰ ĐOÁN</p>
+  <h1>Dự đoán khách hàng</h1>
+  <p class="intro">Nhập thông tin khách hàng để nhận xác suất churn khi mô hình đã sẵn sàng.</p>
+  <p id="prediction-status" aria-live="polite">Mô hình sẽ được kiểm tra khi gửi biểu mẫu.</p>
+</section>
+{% endblock %}
+{% block scripts %}
+<script>document.documentElement.dataset.page = 'prediction';</script>
+{% endblock %}

@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}Dashboard | Churn Predictor{% endblock %}
+{% block content %}
+<section class="page-card">
+  <p class="eyebrow">BÁO CÁO VẬN HÀNH</p>
+  <h1>Dashboard</h1>
+  <p class="intro">Các chỉ số sẽ được nạp từ run đã chọn trong kho dữ liệu serving.</p>
+  <div id="dashboard-content" aria-live="polite">Đang chờ dữ liệu báo cáo...</div>
+</section>
+{% endblock %}
+{% block scripts %}
+<script>document.documentElement.dataset.page = 'dashboard';</script>
+{% endblock %}

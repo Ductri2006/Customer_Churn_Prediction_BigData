@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}Upload | Churn Predictor{% endblock %}
+{% block content %}
+<section class="page-card">
+  <p class="eyebrow">NẠP DỮ LIỆU</p>
+  <h1>Upload dữ liệu khách hàng</h1>
+  <p class="intro">Tải tệp CSV theo đúng schema để chạy dự đoán hàng loạt.</p>
+  <p id="upload-status" aria-live="polite">Giới hạn tệp được cấu hình theo môi trường máy chủ.</p>
+</section>
+{% endblock %}
+{% block scripts %}
+<script>document.documentElement.dataset.page = 'upload';</script>
+{% endblock %}

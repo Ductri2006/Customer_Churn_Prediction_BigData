@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Churn Predictor{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <style>
+    .topbar { display:flex; gap:1rem; align-items:center; justify-content:space-between; margin-bottom:2rem; }
+    .brand { color:var(--ink); font-weight:800; text-decoration:none; font-size:1.15rem; }
+    .nav-links { display:flex; gap:1rem; align-items:center; }
+    .nav-links a { color:var(--ink); text-decoration:none; font-weight:700; }
+    .nav-toggle { display:none; min-height:38px; }
+    .page-shell { min-height:60vh; }
+    .page-card { border:1px solid var(--line); background:rgba(255,255,255,.68); padding:clamp(1.5rem,4vw,3rem); box-shadow:8px 8px 0 rgba(17,45,50,.08); }
+    @media (max-width:760px) {
+      .topbar { align-items:flex-start; flex-wrap:wrap; }
+      .nav-toggle { display:block; }
+      .nav-links { display:none; width:100%; flex-direction:column; align-items:flex-start; padding-top:.5rem; }
+      .nav-links.is-open { display:flex; }
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <nav class="topbar" aria-label="Điều hướng chính">
+      <a class="brand" href="{{ url_for('home') }}">Churn Predictor</a>
+      <button class="nav-toggle" type="button" aria-expanded="false">Menu</button>
+      <div class="nav-links">
+        <a href="{{ url_for('home') }}">Trang chủ</a>
+        <a href="{{ url_for('dashboard_page') }}">Dashboard</a>
+        <a href="{{ url_for('prediction_page') }}">Dự đoán</a>
+        <a href="{{ url_for('search_page') }}">Tìm kiếm</a>
+        <a href="{{ url_for('upload_page') }}">Upload</a>
+      </div>
+    </nav>
+    <main class="page-shell">{% block content %}{% endblock %}</main>
+  </div>
+  <script>
+    // Nút Menu giúp điều hướng dùng được trên màn hình nhỏ.
+    const toggle = document.querySelector('.nav-toggle');
+    const links = document.querySelector('.nav-links');
+    if (toggle && links) {
+      toggle.addEventListener('click', () => {
+        const open = links.classList.toggle('is-open');
+        toggle.setAttribute('aria-expanded', String(open));
+      });
+    }
+  </script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

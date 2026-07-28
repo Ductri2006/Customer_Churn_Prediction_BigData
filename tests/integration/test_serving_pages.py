@@ -1,0 +1,41 @@
+from __future__ import annotations
+
+import unittest
+
+from src.serving.app import create_app
+from src.serving.mongo_repository import InMemoryRepository
+
+
+class ServingPagesTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self.client = create_app(
+            repository=InMemoryRepository(),
+            prediction_service=None,
+            config={"TESTING": True},
+        ).test_client()
+
+    def test_all_five_pages_render(self) -> None:
+        for path in ("/", "/dashboard", "/prediction", "/search", "/upload"):
+            with self.subTest(path=path):
+                response = self.client.get(path)
+                self.assertEqual(response.status_code, 200)
+                self.assertIn("Churn Predictor", response.text)
+
+    def test_unknown_api_route_returns_json_404(self) -> None:
+        response = self.client.get("/api/does-not-exist")
+        self.assertEqual(response.status_code, 404)
+        self.assertEqual(response.get_json()["error"]["code"], "NOT_FOUND")
+
+    def test_app_keeps_dependencies_and_upload_limit_in_extensions(self) -> None:
+        app = create_app(
+            repository=InMemoryRepository(),
+            prediction_service=None,
+            config={"TESTING": True, "UPLOAD_MAX_MB": 3},
+        )
+        self.assertIsInstance(app.extensions["repository"], InMemoryRepository)
+        self.assertIsNone(app.extensions["prediction_service"])
+        self.assertEqual(app.config["MAX_CONTENT_LENGTH"], 3 * 1024 * 1024)
+
+
+if __name__ == "__main__":
+    unittest.main()

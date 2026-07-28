@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}Tìm kiếm | Churn Predictor{% endblock %}
+{% block content %}
+<section class="page-card">
+  <p class="eyebrow">TRA CỨU SERVING</p>
+  <h1>Tìm kiếm khách hàng</h1>
+  <p class="intro">Lọc theo mã khách hàng, dự đoán, mức rủi ro hoặc thuộc tính dịch vụ.</p>
+  <p id="search-status" aria-live="polite">Chọn run để bắt đầu tra cứu.</p>
+</section>
+{% endblock %}
+{% block scripts %}
+<script>document.documentElement.dataset.page = 'search';</script>
+{% endblock %}

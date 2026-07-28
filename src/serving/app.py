@@ -3,12 +3,16 @@ from __future__ import annotations
 import csv
 import io
 import os
+from collections.abc import Mapping
+from pathlib import Path
 from typing import Any
 
 from flask import Flask, Response, jsonify, render_template, request
+from werkzeug.exceptions import HTTPException, NotFound
 
 from src.common.constants import PREDICTION_DETAIL_COLUMNS
 from src.serving.mongo_repository import PyMongoRepository, Repository
+from src.serving.prediction_service import PredictionService
 
 
 def _filters() -> dict[str, str]:
@@ -25,37 +29,123 @@ def _filters() -> dict[str, str]:
     }
 
 
-def create_app(repository: Repository | None = None) -> Flask:
-    """Tao Flask app; mac dinh ket noi MongoDB ma Compass dang quan ly."""
+def api_error(code: str, message: str, status: int, fields=None):
+    """Tra loi API thong nhat de frontend co the xu ly theo mot hop dong."""
+
+    payload = {"error": {"code": code, "message": message}}
+    if fields:
+        payload["error"]["fields"] = fields
+    return jsonify(payload), status
+
+
+def create_app(
+    repository: Repository | None = None,
+    prediction_service: PredictionService | None = None,
+    config: Mapping[str, Any] | None = None,
+) -> Flask:
+    """Tao Flask app va co gang khoi tao phu thuoc tuy chon mot cach an toan."""
 
     app = Flask(__name__)
-    active_repository = repository or PyMongoRepository(
-        uri=os.environ.get("MONGO_URI", "mongodb://localhost:27017"),
-        database=os.environ.get("MONGO_DATABASE", "customer_churn"),
+    app.config.from_mapping(
+        UPLOAD_MAX_MB=int(os.environ.get("UPLOAD_MAX_MB", "10")),
+        MODEL_PATH=os.environ.get("MODEL_PATH", ""),
     )
+    if config:
+        app.config.update(config)
+    try:
+        upload_max_mb = int(app.config.get("UPLOAD_MAX_MB", 10))
+    except (TypeError, ValueError):
+        upload_max_mb = 10
+    app.config["MAX_CONTENT_LENGTH"] = max(upload_max_mb, 1) * 1024 * 1024
+
+    initialization_errors: list[str] = []
+    active_repository = repository
+    if active_repository is None:
+        try:
+            active_repository = PyMongoRepository(
+                uri=os.environ.get("MONGO_URI", "mongodb://localhost:27017"),
+                database=os.environ.get("MONGO_DATABASE", "customer_churn"),
+            )
+        except Exception as error:  # Mongo is optional while rendering the shell.
+            initialization_errors.append(f"repository: {error}")
+            app.logger.warning("Khong khoi tao duoc MongoDB repository: %s", error)
+
+    active_prediction_service = prediction_service
+    model_path = str(app.config.get("MODEL_PATH", "")).strip()
+    if active_prediction_service is None and model_path:
+        try:
+            active_prediction_service = PredictionService.from_artifact(Path(model_path))
+        except Exception as error:  # A missing model must not stop HTML pages.
+            initialization_errors.append(f"prediction_service: {error}")
+            app.logger.warning("Khong khoi tao duoc prediction service: %s", error)
+
+    app.extensions["repository"] = active_repository
+    app.extensions["prediction_service"] = active_prediction_service
+    app.extensions["initialization_errors"] = initialization_errors
+
+    @app.errorhandler(404)
+    def handle_not_found(error: NotFound):
+        if request.path.startswith("/api/"):
+            return api_error("NOT_FOUND", "Khong tim thay tai nguyen API", 404)
+        return error
+
+    @app.errorhandler(Exception)
+    def handle_exception(error: Exception):
+        if request.path.startswith("/api/"):
+            if isinstance(error, HTTPException):
+                return api_error(
+                    "HTTP_ERROR", error.description or "Yeu cau khong hop le", error.code or 500
+                )
+            app.logger.exception("Loi API khong xu ly duoc")
+            return api_error("INTERNAL_ERROR", "Loi noi bo may chu", 500)
+        raise error
 
     @app.get("/")
-    def dashboard() -> str:
-        return render_template("index.html")
+    def home() -> str:
+        return render_template("home.html")
+
+    @app.get("/dashboard", endpoint="dashboard_page")
+    def dashboard_page() -> str:
+        return render_template("dashboard.html")
+
+    @app.get("/prediction", endpoint="prediction_page")
+    def prediction_page() -> str:
+        return render_template("prediction.html")
+
+    @app.get("/search", endpoint="search_page")
+    def search_page() -> str:
+        return render_template("search.html")
+
+    @app.get("/upload", endpoint="upload_page")
+    def upload_page() -> str:
+        return render_template("upload.html")
 
     @app.get("/api/runs")
     def runs() -> Response:
+        if active_repository is None:
+            return api_error("SERVICE_UNAVAILABLE", "Repository chua san sang", 503)
         return jsonify({"items": active_repository.list_runs()})
 
     @app.get("/api/runs/<run_id>/summary")
     def summary(run_id: str) -> Response | tuple[Response, int]:
+        if active_repository is None:
+            return api_error("SERVICE_UNAVAILABLE", "Repository chua san sang", 503)
         value = active_repository.get_summary(run_id)
         if value is None:
-            return jsonify({"error": "Khong tim thay runId"}), 404
+            return api_error("NOT_FOUND", "Khong tim thay runId", 404)
         return jsonify(value)
 
     @app.get("/api/runs/<run_id>/customers")
     def customers(run_id: str) -> Response:
+        if active_repository is None:
+            return api_error("SERVICE_UNAVAILABLE", "Repository chua san sang", 503)
         items = active_repository.search_customers(run_id, _filters())
         return jsonify({"runId": run_id, "count": len(items), "items": items})
 
     @app.get("/api/runs/<run_id>/customers.csv")
     def customers_csv(run_id: str) -> Response:
+        if active_repository is None:
+            return api_error("SERVICE_UNAVAILABLE", "Repository chua san sang", 503)
         items = active_repository.search_customers(run_id, _filters())
         fieldnames = [
             column
