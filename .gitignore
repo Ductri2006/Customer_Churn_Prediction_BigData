@@ -1,0 +1,19 @@
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.coverage
+htmlcov/
+.venv/
+venv/
+.idea/
+.vscode/
+.DS_Store
+
+# Generated datasets, models and run outputs
+data/
+artifacts/
+runs/
+*.joblib
+
+# Local/temporary review files
+.codex-doc-review/

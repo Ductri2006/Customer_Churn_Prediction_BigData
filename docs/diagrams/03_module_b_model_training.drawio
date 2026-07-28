@@ -1,0 +1,45 @@
+<mxfile host="app.diagrams.net" modified="2026-07-28T00:00:00.000Z" agent="Codex" version="24.7.17" type="device">
+  <diagram id="module-b-training" name="Module B - Model Training">
+    <mxGraphModel dx="1600" dy="650" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1600" pageHeight="650" math="0" shadow="0">
+      <root>
+        <mxCell id="0"/>
+        <mxCell id="1" parent="0"/>
+        <mxCell id="title" value="MODULE B — MODEL TRAINING (HUY)" style="text;html=1;align=left;verticalAlign=middle;resizable=0;points=[];autosize=1;fontSize=24;fontStyle=1;fontColor=#172033;" vertex="1" parent="1">
+          <mxGeometry x="50" y="30" width="510" height="40" as="geometry"/>
+        </mxCell>
+        <mxCell id="subtitle" value="Training pipeline scikit-learn; không vẽ JobTracker/TaskTracker giả" style="text;html=1;align=left;verticalAlign=middle;resizable=0;points=[];autosize=1;fontSize=14;fontColor=#526079;" vertex="1" parent="1">
+          <mxGeometry x="50" y="72" width="520" height="30" as="geometry"/>
+        </mxCell>
+        <mxCell id="train" value="HDFS INPUT&lt;br&gt;&lt;b&gt;/module-a/train/train.csv&lt;/b&gt;&lt;br&gt;21 cột sạch • runId" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff4c2;strokeColor=#d9a900;strokeWidth=2;fontSize=14;align=left;spacingLeft=14;" vertex="1" parent="1">
+          <mxGeometry x="50" y="170" width="220" height="130" as="geometry"/>
+        </mxCell>
+        <mxCell id="b1" value="&lt;b&gt;B1 — Feature Preparation&lt;/b&gt;&lt;br&gt;Tách customerID/Churn&lt;br&gt;Impute numeric&lt;br&gt;OneHotEncoder category&lt;br&gt;Khóa featureColumns/schema" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e8f1ff;strokeColor=#3478c7;strokeWidth=2;fontSize=14;align=left;spacingLeft=14;" vertex="1" parent="1">
+          <mxGeometry x="330" y="150" width="240" height="170" as="geometry"/>
+        </mxCell>
+        <mxCell id="b2" value="&lt;b&gt;B2 — Model Training&lt;/b&gt;&lt;br&gt;LogisticRegression&lt;br&gt;random_state/config&lt;br&gt;Pipeline fit TRAIN only" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e8f1ff;strokeColor=#3478c7;strokeWidth=2;fontSize=14;align=left;spacingLeft=14;" vertex="1" parent="1">
+          <mxGeometry x="630" y="150" width="240" height="170" as="geometry"/>
+        </mxCell>
+        <mxCell id="b3" value="&lt;b&gt;B3 — Evaluation &amp;amp; Threshold&lt;/b&gt;&lt;br&gt;Confusion matrix&lt;br&gt;Accuracy • Precision&lt;br&gt;Recall • F1&lt;br&gt;Threshold + lý do chọn" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e8f1ff;strokeColor=#3478c7;strokeWidth=2;fontSize=14;align=left;spacingLeft=14;" vertex="1" parent="1">
+          <mxGeometry x="930" y="150" width="250" height="170" as="geometry"/>
+        </mxCell>
+        <mxCell id="b4" value="&lt;b&gt;B4 — Package &amp;amp; Version&lt;/b&gt;&lt;br&gt;churn_pipeline.joblib&lt;br&gt;model_manifest.json&lt;br&gt;metrics.json&lt;br&gt;modelVersion • threshold" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f0eaff;strokeColor=#7857bd;strokeWidth=2;fontSize=14;align=left;spacingLeft=14;" vertex="1" parent="1">
+          <mxGeometry x="1240" y="150" width="280" height="170" as="geometry"/>
+        </mxCell>
+        <mxCell id="contract" value="MODEL CONTRACT — artifact tự chứa preprocessing + classifier; metadata có modelVersion, threshold, featureColumns, trainedAt, trainingRunId, metrics, codeVersion. Module C chỉ predict_proba và không fit lại." style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f5f7fa;strokeColor=#9aa7ba;fontSize=14;align=left;spacingLeft=14;" vertex="1" parent="1">
+          <mxGeometry x="330" y="380" width="1190" height="80" as="geometry"/>
+        </mxCell>
+        <mxCell id="ui" value="UI/Admin mapping: khởi động training, xem metrics, chọn/duyệt modelVersion" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f2e9ff;strokeColor=#8a63c7;fontSize=14;" vertex="1" parent="1">
+          <mxGeometry x="50" y="500" width="570" height="70" as="geometry"/>
+        </mxCell>
+        <mxCell id="runtime" value="Runtime note: B1–B4 là training tasks tuần tự của scikit-learn, không phải Hadoop MapReduce tasks." style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f5f7fa;strokeColor=#9aa7ba;fontSize=14;" vertex="1" parent="1">
+          <mxGeometry x="670" y="500" width="850" height="70" as="geometry"/>
+        </mxCell>
+        <mxCell id="e1" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#526079;strokeWidth=2;" edge="1" parent="1" source="train" target="b1"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e2" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#526079;strokeWidth=2;" edge="1" parent="1" source="b1" target="b2"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e3" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#526079;strokeWidth=2;" edge="1" parent="1" source="b2" target="b3"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e4" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#526079;strokeWidth=2;" edge="1" parent="1" source="b3" target="b4"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e5" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;dashed=1;strokeColor=#7857bd;strokeWidth=2;" edge="1" parent="1" source="b4" target="contract"><mxGeometry relative="1" as="geometry"/></mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

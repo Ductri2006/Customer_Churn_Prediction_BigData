@@ -1,0 +1,9 @@
+{
+  "validation_size": 0.2,
+  "random_state": 42,
+  "max_iter": 1000,
+  "class_weight": null,
+  "threshold_strategy": "maximize_f1",
+  "fixed_threshold": 0.5,
+  "code_version": "concept1-rebuild-1.0.0"
+}

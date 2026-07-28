@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "customer-churn-concept1"
+version = "1.0.0"
+description = "Module B and Module C implementation for the Concept 1 customer churn rebuild"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+  "joblib>=1.4,<2.0",
+  "numpy>=2.0,<3.0",
+  "pandas>=2.2,<4.0",
+  "scikit-learn>=1.4,<2.0",
+]
+
+[project.scripts]
+churn-train = "src.module_b.training.train:main"
+churn-batch-predict = "src.module_c.run:main"
+
+[tool.setuptools.packages.find]
+include = ["src*"]
