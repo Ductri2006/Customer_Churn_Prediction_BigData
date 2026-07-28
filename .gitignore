@@ -18,3 +18,4 @@ hadoop_tmp/
 
 # Local/temporary review files
 .codex-doc-review/
+.worktrees/
