@@ -1,0 +1,52 @@
+:root {
+  --ink: #112d32;
+  --paper: #f3efe3;
+  --signal: #ec5b32;
+  --aqua: #80d9cb;
+  --line: rgba(17, 45, 50, 0.2);
+}
+
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  color: var(--ink);
+  background:
+    radial-gradient(circle at 85% 5%, rgba(128, 217, 203, 0.65), transparent 28rem),
+    repeating-linear-gradient(90deg, transparent 0 63px, rgba(17,45,50,.045) 64px),
+    var(--paper);
+  font-family: "Aptos", "Trebuchet MS", sans-serif;
+}
+.shell { width: min(1180px, calc(100% - 32px)); margin: 0 auto; padding: 52px 0; }
+.hero { display: grid; grid-template-columns: 1.3fr .7fr; align-items: end; gap: 32px; }
+.eyebrow { grid-column: 1 / -1; letter-spacing: .18em; font-weight: 800; font-size: .74rem; }
+h1 { margin: 0; font: 800 clamp(3rem, 8vw, 7.4rem)/.82 "Bahnschrift", sans-serif; letter-spacing: -.07em; }
+h1 span { color: var(--signal); }
+.intro { font: 1.12rem/1.6 Georgia, serif; max-width: 34rem; }
+.toolbar, .panel, .metrics article { border: 1px solid var(--line); box-shadow: 8px 8px 0 rgba(17,45,50,.08); }
+.toolbar { margin: 46px 0 28px; padding: 20px; display: flex; gap: 16px; align-items: end; background: rgba(255,255,255,.55); }
+label { display: grid; gap: 7px; flex: 1; font-size: .78rem; text-transform: uppercase; letter-spacing: .1em; font-weight: 800; }
+input, select, button { min-height: 46px; border: 1px solid var(--ink); padding: 0 13px; background: #fffdf7; font: inherit; }
+button { background: var(--ink); color: white; cursor: pointer; font-weight: 800; }
+.metrics { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 28px; }
+.metrics article { padding: 20px; background: var(--aqua); }
+.metrics span { display: block; font-size: .75rem; text-transform: uppercase; letter-spacing: .12em; }
+.metrics strong { display: block; margin-top: 10px; font: 700 1.75rem "Bahnschrift", sans-serif; }
+.panel { background: rgba(255,255,255,.68); }
+.panel-title { display: flex; justify-content: space-between; align-items: center; padding: 18px 22px; border-bottom: 1px solid var(--line); }
+.panel-title h2 { margin: 0; font: 700 1.4rem "Bahnschrift", sans-serif; }
+.panel-title a { color: var(--signal); font-weight: 800; }
+.table-wrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; }
+th, td { padding: 14px 20px; text-align: left; border-bottom: 1px solid var(--line); }
+th { font-size: .72rem; text-transform: uppercase; letter-spacing: .1em; }
+.risk { padding: 5px 8px; border-radius: 2px; font-size: .72rem; }
+.risk.high { background: var(--signal); color: white; }
+.risk.medium { background: #f1bd51; }
+.risk.low { background: var(--aqua); }
+
+@media (max-width: 760px) {
+  .shell { padding-top: 28px; }
+  .hero { grid-template-columns: 1fr; }
+  .toolbar { flex-direction: column; align-items: stretch; }
+  .metrics { grid-template-columns: repeat(2, 1fr); }
+}

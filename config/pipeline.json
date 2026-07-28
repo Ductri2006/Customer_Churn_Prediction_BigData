@@ -1,0 +1,11 @@
+{
+  "hdfsRoot": "/customer-churn",
+  "hadoopHome": "/home/ductr/hadoop-3.3.6",
+  "javaHome": "/usr/lib/jvm/java-11-openjdk-amd64",
+  "streamingJar": "/home/ductr/hadoop-3.3.6/share/hadoop/tools/lib/hadoop-streaming-3.3.6.jar",
+  "testPercentage": 20,
+  "riskHighThreshold": 0.7,
+  "riskMediumThreshold": 0.4,
+  "mongoUri": "mongodb://localhost:27017",
+  "mongoDatabase": "customer_churn"
+}

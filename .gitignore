@@ -13,6 +13,7 @@ venv/
 data/
 artifacts/
 runs/
+hadoop_tmp/
 *.joblib
 
 # Local/temporary review files

@@ -1,6 +1,32 @@
 ID_COLUMN = "customerID"
 TARGET_COLUMN = "Churn"
 
+# Thứ tự 21 cột đúng như file Telco gốc. Danh sách này khác FEATURE_COLUMNS:
+# FEATURE_COLUMNS được Module B sắp theo nhóm numeric/categorical để huấn luyện.
+RAW_COLUMNS = [
+    "customerID",
+    "gender",
+    "SeniorCitizen",
+    "Partner",
+    "Dependents",
+    "tenure",
+    "PhoneService",
+    "MultipleLines",
+    "InternetService",
+    "OnlineSecurity",
+    "OnlineBackup",
+    "DeviceProtection",
+    "TechSupport",
+    "StreamingTV",
+    "StreamingMovies",
+    "Contract",
+    "PaperlessBilling",
+    "PaymentMethod",
+    "MonthlyCharges",
+    "TotalCharges",
+    "Churn",
+]
+
 NUMERIC_COLUMNS = [
     "SeniorCitizen",
     "tenure",

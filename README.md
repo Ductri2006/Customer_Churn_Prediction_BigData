@@ -156,3 +156,55 @@ Các test bao phủ:
 - [Nguồn Mermaid](docs/diagrams/huy-module-b-c-workflow.mmd)
 - [Module B draw.io](docs/diagrams/03_module_b_model_training.drawio)
 - [Module C draw.io](docs/diagrams/04_module_c_batch_prediction.drawio)
+
+## Module A va Module D cua Tri
+
+Phan cua Tri da duoc noi vao Concept 1:
+
+- **Module A:** JT-A1 Validate/Clean, JT-A2 deterministic TRAIN/TEST, JT-A3 Quality Report.
+- **Module D:** JT-D1 Evaluation, JT-D2 Service Statistics, JT-D3 Segment Statistics, JT-D4 Final Report.
+- A va D co local runner de hoc nhanh va Hadoop Streaming adapter de chay that tren HDFS/YARN.
+- Module B/C cua Huy van dung scikit-learn/local batch theo contract; `src/concept1.py` noi A -> B -> C -> D.
+
+### Chay mot lenh local
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/run_concept1.ps1 `
+  -InputCsv tests/fixtures/telco_small.csv `
+  -RunId demo-local-001 `
+  -TrainingRunId train-demo-001 `
+  -ModelVersion churn-lr-demo-v1 `
+  -Mode Local
+```
+
+### Chay Hadoop A/D
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/run_concept1.ps1 `
+  -InputCsv ..\WA_Fn-UseC_-Telco-Customer-Churn.csv `
+  -RunId demo-hadoop-001 `
+  -TrainingRunId train-hadoop-001 `
+  -ModelVersion churn-lr-hadoop-v1 `
+  -Mode Hadoop
+```
+
+`Mode Hadoop` tu khoi dong/check Hadoop, chay A1-A3 tren HDFS/YARN, fetch TRAIN/TEST ve local de Huy train/score, publish Module C tro lai HDFS, sau do chay D1-D4 song song D1-D3. Khong format NameNode va khong ghi de runId cu.
+
+### MongoDB Compass va dashboard
+
+MongoDB Compass ket noi `mongodb://localhost:27017`. Sau D4, import report:
+
+```powershell
+.\.venv\Scripts\python.exe -m src.serving.import_reports `
+  --prediction-detail artifacts/concept1/runs/demo-local-001/module-c/details/prediction_detail.csv `
+  --final-report artifacts/concept1/runs/demo-local-001/module-d/reports/final_report.json `
+  --database customer_churn
+```
+
+Sau do chay API bang `.\.venv\Scripts\python.exe -m src.serving.app` va mo `http://127.0.0.1:5000`. Trong Compass se thay collection `prediction_details` va `evaluation_reports`.
+
+Tai lieu huong dan chi tiet:
+
+- [Module A guide](docs/module_a_guide_vi.md)
+- [Module D guide](docs/module_d_guide_vi.md)
+- [Hadoop WSL + MongoDB Compass](docs/hadoop_wsl_setup_vi.md)
