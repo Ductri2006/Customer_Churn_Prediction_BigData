@@ -5,7 +5,7 @@ from typing import Any, Protocol
 
 
 def customer_document(row: dict[str, Any]) -> dict[str, Any]:
-    """Tao document co khoa on dinh ``runId:customerID`` de upsert an toan."""
+    """Build the legacy batch prediction document."""
 
     run_id = str(row.get("runId") or "").strip()
     customer_id = str(row.get("customerID") or "").strip()
@@ -14,39 +14,102 @@ def customer_document(row: dict[str, Any]) -> dict[str, Any]:
     return {"_id": f"{run_id}:{customer_id}", **deepcopy(row)}
 
 
-def report_document(report: dict[str, Any]) -> dict[str, Any]:
-    """Dung runId lam khoa report vi moi run chi co mot final report."""
+def clean_customer_document(row: dict[str, Any]) -> dict[str, Any]:
+    run_id = str(row.get("runId") or "").strip()
+    customer_id = str(row.get("customerID") or "").strip()
+    if not run_id or not customer_id:
+        raise ValueError("Clean customer cần runId và customerID")
+    return {"_id": f"{run_id}:{customer_id}", **deepcopy(row)}
 
+
+def report_document(report: dict[str, Any]) -> dict[str, Any]:
     run_id = str(report.get("runId") or "").strip()
     if not run_id:
         raise ValueError("Report document can runId")
     return {"_id": run_id, **deepcopy(report)}
 
 
+def web_prediction_document(row: dict[str, Any]) -> dict[str, Any]:
+    request_id = str(row.get("requestId") or "").strip()
+    if not request_id:
+        raise ValueError("Web prediction cần requestId")
+    return {"_id": request_id, **deepcopy(row)}
+
+
+def upload_job_document(row: dict[str, Any]) -> dict[str, Any]:
+    upload_id = str(row.get("uploadId") or "").strip()
+    if not upload_id:
+        raise ValueError("Upload job cần uploadId")
+    return {"_id": upload_id, **deepcopy(row)}
+
+
+_PREDICTION_FIELDS = (
+    "requestId",
+    "source",
+    "modelVersion",
+    "probability",
+    "prediction",
+    "riskLevel",
+    "featureSnapshot",
+    "createdAt",
+)
+_FILTER_FIELDS = ("prediction", "riskLevel", "Contract", "InternetService", "PaymentMethod")
+_RISK_LEVELS = ("HIGH", "MEDIUM", "LOW")
+
+
 class Repository(Protocol):
     def upsert_customer(self, row: dict[str, Any]) -> None: ...
+    def upsert_clean_customer(self, row: dict[str, Any]) -> None: ...
     def upsert_report(self, report: dict[str, Any]) -> None: ...
+    def save_web_prediction(self, row: dict[str, Any]) -> None: ...
+    def get_web_prediction(self, request_id: str) -> dict[str, Any] | None: ...
+    def save_upload_job(self, row: dict[str, Any]) -> None: ...
+    def get_upload_job(self, upload_id: str) -> dict[str, Any] | None: ...
     def list_runs(self) -> list[dict[str, Any]]: ...
     def get_summary(self, run_id: str) -> dict[str, Any] | None: ...
-    def search_customers(
-        self, run_id: str, filters: dict[str, str]
-    ) -> list[dict[str, Any]]: ...
+    def get_overview(self, run_id: str) -> dict[str, Any]: ...
+    def get_dashboard(self, run_id: str) -> dict[str, Any]: ...
+    def search_customers(self, run_id: str, filters: dict[str, str]) -> list[dict[str, Any]]: ...
+    def search_serving_customers(self, run_id: str, filters: dict[str, str]) -> list[dict[str, Any]]: ...
 
 
 class InMemoryRepository:
-    """Repository nhe de unit/integration test khong can MongoDB dang chay."""
+    """Small repository used by unit and integration tests without MongoDB."""
 
     def __init__(self) -> None:
+        self._cleaned_customers: dict[str, dict[str, Any]] = {}
         self._customers: dict[str, dict[str, Any]] = {}
         self._reports: dict[str, dict[str, Any]] = {}
+        self._web_predictions: dict[str, dict[str, Any]] = {}
+        self._upload_jobs: dict[str, dict[str, Any]] = {}
 
     def upsert_customer(self, row: dict[str, Any]) -> None:
         document = customer_document(row)
         self._customers[str(document["_id"])] = document
 
+    def upsert_clean_customer(self, row: dict[str, Any]) -> None:
+        document = clean_customer_document(row)
+        self._cleaned_customers[str(document["_id"])] = document
+
     def upsert_report(self, report: dict[str, Any]) -> None:
         document = report_document(report)
         self._reports[str(document["_id"])] = document
+
+    def save_web_prediction(self, row: dict[str, Any]) -> None:
+        document = web_prediction_document(row)
+        self._web_predictions[str(document["_id"])] = document
+
+    def get_web_prediction(self, request_id: str) -> dict[str, Any] | None:
+        value = self._web_predictions.get(str(request_id))
+        return _public_document(value) if value is not None else None
+
+    def save_upload_job(self, row: dict[str, Any]) -> None:
+        document = upload_job_document(row)
+        self._upload_jobs[str(document["_id"])] = document
+
+    def get_upload_job(self, upload_id: str) -> dict[str, Any] | None:
+        value = self._upload_jobs.get(str(upload_id))
+        return _public_document(value) if value is not None else None
 
     def list_runs(self) -> list[dict[str, Any]]:
         return [deepcopy(self._reports[key]) for key in sorted(self._reports, reverse=True)]
@@ -55,66 +118,133 @@ class InMemoryRepository:
         value = self._reports.get(run_id)
         return deepcopy(value) if value is not None else None
 
-    def search_customers(
-        self, run_id: str, filters: dict[str, str]
-    ) -> list[dict[str, Any]]:
-        rows = [
-            deepcopy(row)
+    def get_overview(self, run_id: str) -> dict[str, Any]:
+        cleaned = [row for row in self._cleaned_customers.values() if row.get("runId") == run_id]
+        total = len(cleaned)
+        churned = sum(1 for row in cleaned if str(row.get("Churn", "")).strip().casefold() == "yes")
+        risk_counts = {level: 0 for level in _RISK_LEVELS}
+        for row in self._customers.values():
+            if row.get("runId") == run_id and row.get("riskLevel") in risk_counts:
+                risk_counts[str(row["riskLevel"])] += 1
+        return {
+            "runId": run_id,
+            "totalCustomers": total,
+            "actualChurned": churned,
+            "actualStayed": total - churned,
+            "actualChurnRate": round(churned / total, 6) if total else 0.0,
+            "scoredCustomers": sum(risk_counts.values()),
+            "riskCounts": {level: risk_counts[level] for level in _RISK_LEVELS},
+        }
+
+    def get_dashboard(self, run_id: str) -> dict[str, Any]:
+        report = self.get_summary(run_id)
+        public_report = _public_document(report) if report is not None else None
+        evaluation = deepcopy(public_report.get("evaluation", {})) if public_report else {}
+        return {
+            "runId": run_id,
+            "overview": self.get_overview(run_id),
+            "evaluation": evaluation,
+            "report": public_report,
+        }
+
+    def search_customers(self, run_id: str, filters: dict[str, str]) -> list[dict[str, Any]]:
+        rows = [deepcopy(row) for row in self._customers.values() if row.get("runId") == run_id]
+        rows = _apply_filters(rows, filters)
+        rows.sort(key=lambda row: str(row.get("customerID", "")))
+        return rows[:1000]
+
+    def search_serving_customers(self, run_id: str, filters: dict[str, str]) -> list[dict[str, Any]]:
+        predictions = {
+            str(row.get("customerID")): row
             for row in self._customers.values()
             if row.get("runId") == run_id
-        ]
-        query = filters.get("q", "").strip().lower()
-        if query:
-            rows = [
-                row
-                for row in rows
-                if query in str(row.get("customerID", "")).lower()
-            ]
-        for field in (
-            "prediction",
-            "riskLevel",
-            "Contract",
-            "InternetService",
-            "PaymentMethod",
-        ):
-            expected = filters.get(field, "").strip()
-            if expected:
-                rows = [row for row in rows if str(row.get(field, "")) == expected]
+        }
+        rows: list[dict[str, Any]] = []
+        for source in self._cleaned_customers.values():
+            if source.get("runId") != run_id:
+                continue
+            row = deepcopy(source)
+            row.pop("_id", None)
+            row.update({field: "" for field in _PREDICTION_FIELDS})
+            prediction = predictions.get(str(row.get("customerID")))
+            if prediction:
+                row.update({key: deepcopy(value) for key, value in prediction.items() if key != "_id"})
+            rows.append(row)
+        rows = _apply_filters(rows, filters)
         rows.sort(key=lambda row: str(row.get("customerID", "")))
-        return rows
+        return rows[:1000]
+
+
+def _apply_filters(rows: list[dict[str, Any]], filters: dict[str, str]) -> list[dict[str, Any]]:
+    query = str(filters.get("q", "")).strip().casefold()
+    if query:
+        rows = [row for row in rows if query in str(row.get("customerID", "")).casefold()]
+    for field in _FILTER_FIELDS:
+        expected = str(filters.get(field, "")).strip()
+        if expected:
+            rows = [row for row in rows if str(row.get(field, "")) == expected]
+    return rows
+
+
+def _public_document(document: dict[str, Any]) -> dict[str, Any]:
+    value = deepcopy(document)
+    value.pop("_id", None)
+    return value
 
 
 class PyMongoRepository:
-    """Repository dung MongoDB server ma MongoDB Compass dang ket noi."""
+    """Repository backed by MongoDB collections used by the serving layer."""
 
-    def __init__(
-        self,
-        uri: str = "mongodb://localhost:27017",
-        database: str = "customer_churn",
-    ) -> None:
+    def __init__(self, uri: str = "mongodb://localhost:27017", database: str = "customer_churn") -> None:
         try:
             from pymongo import ASCENDING, MongoClient
         except ImportError as error:
-            raise RuntimeError(
-                "Chua cai pymongo. Hay chay: pip install pymongo"
-            ) from error
+            raise RuntimeError("Chua cai pymongo. Hay chay: pip install pymongo") from error
         self._client = MongoClient(uri, serverSelectionTimeoutMS=5000)
         self._client.admin.command("ping")
         self._database = self._client[database]
+        self._cleaned_customers = self._database["cleaned_customers"]
         self._customers = self._database["prediction_details"]
         self._reports = self._database["evaluation_reports"]
-        self._customers.create_index(
-            [("runId", ASCENDING), ("customerID", ASCENDING)], unique=True
-        )
+        self._web_predictions = self._database["web_predictions"]
+        self._upload_jobs = self._database["upload_jobs"]
+        self._cleaned_customers.create_index([ ("runId", ASCENDING), ("customerID", ASCENDING) ], unique=True)
+        self._cleaned_customers.create_index("customerID")
+        self._cleaned_customers.create_index("Churn")
+        self._customers.create_index([ ("runId", ASCENDING), ("customerID", ASCENDING) ], unique=True)
+        self._customers.create_index([ ("runId", ASCENDING), ("riskLevel", ASCENDING) ])
+        self._customers.create_index([ ("runId", ASCENDING), ("prediction", ASCENDING) ])
         self._reports.create_index("runId", unique=True)
+        for field in ("customerID", "createdAt", "uploadId", "prediction", "riskLevel"):
+            self._web_predictions.create_index(field)
+        for field in ("createdAt", "status"):
+            self._upload_jobs.create_index(field)
 
     def upsert_customer(self, row: dict[str, Any]) -> None:
         document = customer_document(row)
         self._customers.replace_one({"_id": document["_id"]}, document, upsert=True)
 
+    def upsert_clean_customer(self, row: dict[str, Any]) -> None:
+        document = clean_customer_document(row)
+        self._cleaned_customers.replace_one({"_id": document["_id"]}, document, upsert=True)
+
     def upsert_report(self, report: dict[str, Any]) -> None:
         document = report_document(report)
         self._reports.replace_one({"_id": document["_id"]}, document, upsert=True)
+
+    def save_web_prediction(self, row: dict[str, Any]) -> None:
+        document = web_prediction_document(row)
+        self._web_predictions.replace_one({"_id": document["_id"]}, document, upsert=True)
+
+    def get_web_prediction(self, request_id: str) -> dict[str, Any] | None:
+        return self._web_predictions.find_one({"_id": str(request_id)}, {"_id": 0})
+
+    def save_upload_job(self, row: dict[str, Any]) -> None:
+        document = upload_job_document(row)
+        self._upload_jobs.replace_one({"_id": document["_id"]}, document, upsert=True)
+
+    def get_upload_job(self, upload_id: str) -> dict[str, Any] | None:
+        return self._upload_jobs.find_one({"_id": str(upload_id)}, {"_id": 0})
 
     def list_runs(self) -> list[dict[str, Any]]:
         return list(self._reports.find({}, {"_id": 0}).sort("runId", -1))
@@ -122,23 +252,56 @@ class PyMongoRepository:
     def get_summary(self, run_id: str) -> dict[str, Any] | None:
         return self._reports.find_one({"runId": run_id}, {"_id": 0})
 
-    def search_customers(
-        self, run_id: str, filters: dict[str, str]
-    ) -> list[dict[str, Any]]:
+    def get_overview(self, run_id: str) -> dict[str, Any]:
+        total = self._cleaned_customers.count_documents({"runId": run_id})
+        churned = self._cleaned_customers.count_documents({"runId": run_id, "Churn": "Yes"})
+        risk_counts = {
+            level: self._customers.count_documents({"runId": run_id, "riskLevel": level})
+            for level in _RISK_LEVELS
+        }
+        return {
+            "runId": run_id,
+            "totalCustomers": total,
+            "actualChurned": churned,
+            "actualStayed": total - churned,
+            "actualChurnRate": round(churned / total, 6) if total else 0.0,
+            "scoredCustomers": sum(risk_counts.values()),
+            "riskCounts": risk_counts,
+        }
+
+    def get_dashboard(self, run_id: str) -> dict[str, Any]:
+        report = self.get_summary(run_id)
+        public_report = _public_document(report) if report is not None else None
+        return {
+            "runId": run_id,
+            "overview": self.get_overview(run_id),
+            "evaluation": deepcopy(public_report.get("evaluation", {})) if public_report else {},
+            "report": public_report,
+        }
+
+    def search_customers(self, run_id: str, filters: dict[str, str]) -> list[dict[str, Any]]:
         query: dict[str, Any] = {"runId": run_id}
-        customer_query = filters.get("q", "").strip()
+        customer_query = str(filters.get("q", "")).strip()
         if customer_query:
             query["customerID"] = {"$regex": customer_query, "$options": "i"}
-        for field in (
-            "prediction",
-            "riskLevel",
-            "Contract",
-            "InternetService",
-            "PaymentMethod",
-        ):
-            value = filters.get(field, "").strip()
+        for field in _FILTER_FIELDS:
+            value = str(filters.get(field, "")).strip()
             if value:
                 query[field] = value
-        return list(
-            self._customers.find(query, {"_id": 0}).sort("customerID", 1).limit(1000)
-        )
+        return list(self._customers.find(query, {"_id": 0}).sort("customerID", 1).limit(1000))
+
+    def search_serving_customers(self, run_id: str, filters: dict[str, str]) -> list[dict[str, Any]]:
+        clean_rows = list(self._cleaned_customers.find({"runId": run_id}, {"_id": 0}))
+        prediction_rows = list(self._customers.find({"runId": run_id}, {"_id": 0}))
+        predictions = {str(row.get("customerID")): row for row in prediction_rows}
+        rows: list[dict[str, Any]] = []
+        for source in clean_rows:
+            row = deepcopy(source)
+            row.update({field: "" for field in _PREDICTION_FIELDS})
+            prediction = predictions.get(str(row.get("customerID")))
+            if prediction:
+                row.update(prediction)
+            rows.append(row)
+        rows = _apply_filters(rows, filters)
+        rows.sort(key=lambda row: str(row.get("customerID", "")))
+        return rows[:1000]

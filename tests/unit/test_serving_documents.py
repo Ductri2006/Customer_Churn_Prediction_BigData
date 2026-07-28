@@ -3,8 +3,11 @@ from __future__ import annotations
 import unittest
 
 from src.serving.mongo_repository import (
+    clean_customer_document,
     customer_document,
     report_document,
+    upload_job_document,
+    web_prediction_document,
 )
 
 
@@ -25,6 +28,24 @@ class ServingDocumentTest(unittest.TestCase):
 
         self.assertEqual(document["_id"], "run-1")
         self.assertEqual(document["runId"], "run-1")
+
+    def test_clean_customer_document_has_stable_composite_key(self) -> None:
+        document = clean_customer_document(
+            {"runId": "run-1", "customerID": "c-1", "Churn": "Yes"}
+        )
+        self.assertEqual(document["_id"], "run-1:c-1")
+
+    def test_web_prediction_document_requires_request_id(self) -> None:
+        document = web_prediction_document({"requestId": "request-1", "prediction": "CHURN"})
+        self.assertEqual(document["_id"], "request-1")
+        with self.assertRaises(ValueError):
+            web_prediction_document({"prediction": "CHURN"})
+
+    def test_upload_job_document_requires_upload_id(self) -> None:
+        document = upload_job_document({"uploadId": "upload-1", "status": "READY"})
+        self.assertEqual(document["_id"], "upload-1")
+        with self.assertRaises(ValueError):
+            upload_job_document({"status": "READY"})
 
 
 if __name__ == "__main__":

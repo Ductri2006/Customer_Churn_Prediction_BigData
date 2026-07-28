@@ -1,0 +1,77 @@
+from __future__ import annotations
+
+import unittest
+
+from src.serving.mongo_repository import InMemoryRepository
+
+
+class ServingRepositoryTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self.repository = InMemoryRepository()
+        self.repository.upsert_clean_customer(
+            {"runId": "run-1", "customerID": "c-1", "Churn": "Yes"}
+        )
+        self.repository.upsert_clean_customer(
+            {"runId": "run-1", "customerID": "c-2", "Churn": "No"}
+        )
+        self.repository.upsert_customer(
+            {
+                "runId": "run-1",
+                "customerID": "c-1",
+                "prediction": "CHURN",
+                "riskLevel": "HIGH",
+            }
+        )
+
+    def test_overview_uses_cleaned_total_and_batch_risk(self) -> None:
+        overview = self.repository.get_overview("run-1")
+        self.assertEqual(overview["totalCustomers"], 2)
+        self.assertEqual(overview["actualChurned"], 1)
+        self.assertEqual(overview["riskCounts"]["HIGH"], 1)
+
+    def test_search_keeps_unscored_clean_customer(self) -> None:
+        rows = self.repository.search_serving_customers("run-1", {})
+        by_id = {row["customerID"]: row for row in rows}
+        self.assertEqual(by_id["c-2"]["prediction"], "")
+
+    def test_web_prediction_does_not_change_batch_overview(self) -> None:
+        self.repository.save_web_prediction(
+            {
+                "requestId": "request-1",
+                "customerID": "c-2",
+                "prediction": "CHURN",
+                "riskLevel": "HIGH",
+            }
+        )
+        overview = self.repository.get_overview("run-1")
+        self.assertEqual(overview["scoredCustomers"], 1)
+
+    def test_web_and_upload_documents_round_trip(self) -> None:
+        prediction = {"requestId": "request-2", "customerID": "c-2", "prediction": "STAY"}
+        upload = {"uploadId": "upload-1", "runId": "run-1", "status": "READY"}
+        self.repository.save_web_prediction(prediction)
+        self.repository.save_upload_job(upload)
+        self.assertEqual(self.repository.get_web_prediction("request-2"), prediction)
+        self.assertEqual(self.repository.get_upload_job("upload-1"), upload)
+
+    def test_dashboard_combines_overview_and_report(self) -> None:
+        self.repository.upsert_report(
+            {"runId": "run-1", "status": "SUCCESS", "evaluation": {"accuracy": 0.8}}
+        )
+        self.assertEqual(
+            self.repository.get_dashboard("run-1"),
+            {
+                "runId": "run-1",
+                "overview": self.repository.get_overview("run-1"),
+                "evaluation": {"accuracy": 0.8},
+                "report": {
+                    "runId": "run-1",
+                    "status": "SUCCESS",
+                    "evaluation": {"accuracy": 0.8},
+                },
+            },
+        )
+
+
+if __name__ == "__main__":
+    unittest.main()
