@@ -1,13 +1,19 @@
 {% extends "base.html" %}
 {% block title %}Dashboard | Churn Predictor{% endblock %}
 {% block content %}
-<section class="page-card">
-  <p class="eyebrow">BÁO CÁO VẬN HÀNH</p>
-  <h1>Dashboard</h1>
-  <p class="intro">Các chỉ số sẽ được nạp từ run đã chọn trong kho dữ liệu serving.</p>
-  <div id="dashboard-content" aria-live="polite">Đang chờ dữ liệu báo cáo...</div>
+<section class="page-intro compact">
+  <div><p class="eyebrow">BÁO CÁO VẬN HÀNH</p><h1>Dashboard mô hình</h1><p class="intro">So sánh churn thực tế, dịch vụ và mức rủi ro của từng run.</p></div>
+  <div class="run-control"><label for="run-select">Run dữ liệu<select id="run-select" name="runId" aria-label="Chọn run dữ liệu"><option value="">Đang tải...</option></select></label><p id="dashboard-status" class="status" aria-live="polite">Đang tải báo cáo...</p></div>
 </section>
+<section class="metric-strip" aria-label="Chỉ số mô hình"><article><span>Model version</span><strong id="model-version">-</strong></article><article><span>Accuracy</span><strong id="metric-accuracy">-</strong></article><article><span>Precision</span><strong id="metric-precision">-</strong></article><article><span>Recall</span><strong id="metric-recall">-</strong></article><article><span>F1</span><strong id="metric-f1">-</strong></article></section>
+<!-- Bieu do chi hien thi du lieu that tu /api/dashboard, khong dat so mau trong HTML. -->
+<div id="dashboard-error" class="error-panel" role="alert" hidden></div>
+<section class="chart-grid" aria-label="Biểu đồ phân tích">
+  <article class="panel chart-card"><div class="panel-heading"><div><p class="eyebrow">CHURN THỰC TẾ</p><h2>Ở lại và rời đi</h2></div></div><div class="chart-wrap"><canvas id="churn-chart" aria-label="Biểu đồ churn thực tế"></canvas></div></article>
+  <article class="panel chart-card"><div class="panel-heading"><div><p class="eyebrow">HỢP ĐỒNG</p><h2>Churn theo loại hợp đồng</h2></div></div><div class="chart-wrap"><canvas id="contract-chart" aria-label="Biểu đồ churn theo hợp đồng"></canvas></div></article>
+  <article class="panel chart-card"><div class="panel-heading"><div><p class="eyebrow">THANH TOÁN</p><h2>Churn theo phương thức</h2></div></div><div class="chart-wrap"><canvas id="payment-chart" aria-label="Biểu đồ churn theo thanh toán"></canvas></div></article>
+  <article class="panel chart-card"><div class="panel-heading"><div><p class="eyebrow">RỦI RO</p><h2>Phân bố mức rủi ro</h2></div></div><div class="chart-wrap"><canvas id="risk-chart" aria-label="Biểu đồ phân bố rủi ro"></canvas></div></article>
+</section>
+<section class="panel confusion-panel" aria-labelledby="confusion-title"><div class="panel-heading"><div><p class="eyebrow">ĐÁNH GIÁ</p><h2 id="confusion-title">Ma trận nhầm lẫn</h2></div></div><div class="confusion-grid"><div><span>TP</span><strong id="cm-tp">-</strong></div><div><span>FP</span><strong id="cm-fp">-</strong></div><div><span>TN</span><strong id="cm-tn">-</strong></div><div><span>FN</span><strong id="cm-fn">-</strong></div></div></section>
 {% endblock %}
-{% block scripts %}
-<script>document.documentElement.dataset.page = 'dashboard';</script>
-{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>{% endblock %}

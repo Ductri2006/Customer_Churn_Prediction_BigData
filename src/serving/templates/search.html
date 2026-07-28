@@ -1,13 +1,21 @@
 {% extends "base.html" %}
 {% block title %}Tìm kiếm | Churn Predictor{% endblock %}
 {% block content %}
-<section class="page-card">
-  <p class="eyebrow">TRA CỨU SERVING</p>
-  <h1>Tìm kiếm khách hàng</h1>
-  <p class="intro">Lọc theo mã khách hàng, dự đoán, mức rủi ro hoặc thuộc tính dịch vụ.</p>
-  <p id="search-status" aria-live="polite">Chọn run để bắt đầu tra cứu.</p>
+<section class="page-intro compact"><div><p class="eyebrow">TRA CỨU SERVING</p><h1>Tìm kiếm khách hàng</h1><p class="intro">Lọc theo mã khách hàng, dự đoán, mức rủi ro hoặc thuộc tính dịch vụ.</p></div><div class="run-control"><label for="run-select">Run dữ liệu<select id="run-select" name="runId" aria-label="Chọn run dữ liệu"><option value="">Đang tải...</option></select></label><p id="search-status" class="status" aria-live="polite">Chọn run để bắt đầu tra cứu.</p></div></section>
+<section class="panel search-panel" aria-labelledby="search-title"><div class="panel-heading"><div><p class="eyebrow">BỘ LỌC</p><h2 id="search-title">Điều kiện tìm kiếm</h2></div><a id="export-link" class="button secondary" href="#" download>Xuất CSV</a></div>
+  <form id="search-form" class="search-form" novalidate>
+    <!-- Gia tri loc duoc gui lai API va dung lai cho lien ket CSV. -->
+    <label for="q">Mã khách hàng<input id="q" name="q" type="search" placeholder="Ví dụ: 7590"></label>
+    <label for="Contract">Hợp đồng<select id="Contract" name="Contract"><option value="">Tất cả</option><option>Month-to-month</option><option>One year</option><option>Two year</option></select></label>
+    <label for="InternetService">Internet<select id="InternetService" name="InternetService"><option value="">Tất cả</option><option>DSL</option><option>Fiber optic</option><option>No</option></select></label>
+    <label for="PaymentMethod">Thanh toán<select id="PaymentMethod" name="PaymentMethod"><option value="">Tất cả</option><option>Electronic check</option><option>Mailed check</option><option>Bank transfer (automatic)</option><option>Credit card (automatic)</option></select></label>
+    <label for="Churn">Churn thực tế<select id="Churn" name="Churn"><option value="">Tất cả</option><option>Yes</option><option>No</option></select></label>
+    <label for="prediction">Dự đoán<select id="prediction" name="prediction"><option value="">Tất cả</option><option>CHURN</option><option>STAY</option></select></label>
+    <label for="riskLevel">Mức rủi ro<select id="riskLevel" name="riskLevel"><option value="">Tất cả</option><option>HIGH</option><option>MEDIUM</option><option>LOW</option></select></label>
+    <button class="button" type="submit">Tìm kiếm</button>
+  </form>
 </section>
+<section class="panel results-panel" aria-labelledby="results-title"><div class="panel-heading"><div><p class="eyebrow">KẾT QUẢ</p><h2 id="results-title">Khách hàng phù hợp</h2></div><span id="results-count" class="panel-note">0 kết quả</span></div><div class="table-wrap"><table><thead><tr><th>Mã khách hàng</th><th>Churn</th><th>Dự đoán</th><th>Rủi ro</th><th>Hợp đồng</th><th>Internet</th><th>Thanh toán</th></tr></thead><tbody id="search-results"><tr><td colspan="7" class="empty-cell">Chưa có kết quả.</td></tr></tbody></table></div><div class="pagination"><button id="prev-page" class="button secondary" type="button" disabled>Trước</button><span id="page-label">Trang 1</span><button id="next-page" class="button secondary" type="button" disabled>Tiếp</button></div></section>
+<div id="search-error" class="error-panel" role="alert" hidden></div>
 {% endblock %}
-{% block scripts %}
-<script>document.documentElement.dataset.page = 'search';</script>
-{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/search.js') }}"></script>{% endblock %}

@@ -21,6 +21,29 @@ class ServingPagesTest(unittest.TestCase):
                 self.assertEqual(response.status_code, 200)
                 self.assertIn("Churn Predictor", response.text)
 
+    def test_home_contains_approved_analytics_sections(self) -> None:
+        response = self.client.get("/")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn('id="overview-kpis"', response.text)
+        self.assertIn('id="risk-summary"', response.text)
+        self.assertIn("Dự đoán rời mạng", response.text)
+
+    def test_dashboard_contains_chart_canvases(self) -> None:
+        response = self.client.get("/dashboard")
+
+        self.assertEqual(response.status_code, 200)
+        for canvas_id in ("churn-chart", "contract-chart", "payment-chart", "risk-chart"):
+            with self.subTest(canvas_id=canvas_id):
+                self.assertIn(f'id="{canvas_id}"', response.text)
+
+    def test_search_contains_filter_form_and_results(self) -> None:
+        response = self.client.get("/search")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn('id="search-form"', response.text)
+        self.assertIn('id="search-results"', response.text)
+
     def test_unknown_api_route_returns_json_404(self) -> None:
         response = self.client.get("/api/does-not-exist")
         self.assertEqual(response.status_code, 404)
