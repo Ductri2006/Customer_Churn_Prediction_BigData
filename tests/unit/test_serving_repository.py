@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import unittest
 
-from src.serving.mongo_repository import InMemoryRepository
+from src.serving.mongo_repository import InMemoryRepository, PyMongoRepository
 
 
 class ServingRepositoryTest(unittest.TestCase):
@@ -49,6 +49,31 @@ class ServingRepositoryTest(unittest.TestCase):
         )
         overview = self.repository.get_overview("run-1")
         self.assertEqual(overview["scoredCustomers"], 1)
+
+    def test_pymongo_search_escapes_literal_customer_query(self) -> None:
+        class Cursor:
+            def __iter__(self):
+                return iter(())
+
+            def sort(self, *_args):
+                return self
+
+            def limit(self, *_args):
+                return self
+
+        class Collection:
+            def __init__(self):
+                self.query = None
+
+            def find(self, query, _projection):
+                self.query = query
+                return Cursor()
+
+        repository = object.__new__(PyMongoRepository)
+        collection = Collection()
+        repository._customers = collection
+        repository.search_customers("run-1", {"q": "c.1"})
+        self.assertEqual(collection.query["customerID"]["$regex"], r"c\.1")
 
     def test_web_and_upload_documents_round_trip(self) -> None:
         prediction = {"requestId": "request-2", "customerID": "c-2", "prediction": "STAY"}

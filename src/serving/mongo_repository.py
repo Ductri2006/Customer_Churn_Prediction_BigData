@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from copy import deepcopy
+import re
 from typing import Any, Protocol
 
 
@@ -11,7 +12,7 @@ def customer_document(row: dict[str, Any]) -> dict[str, Any]:
     customer_id = str(row.get("customerID") or "").strip()
     if not run_id or not customer_id:
         raise ValueError("Customer document can runId va customerID")
-    return {"_id": f"{run_id}:{customer_id}", **deepcopy(row)}
+    return {**deepcopy(row), "_id": f"{run_id}:{customer_id}"}
 
 
 def clean_customer_document(row: dict[str, Any]) -> dict[str, Any]:
@@ -19,28 +20,28 @@ def clean_customer_document(row: dict[str, Any]) -> dict[str, Any]:
     customer_id = str(row.get("customerID") or "").strip()
     if not run_id or not customer_id:
         raise ValueError("Clean customer cần runId và customerID")
-    return {"_id": f"{run_id}:{customer_id}", **deepcopy(row)}
+    return {**deepcopy(row), "_id": f"{run_id}:{customer_id}"}
 
 
 def report_document(report: dict[str, Any]) -> dict[str, Any]:
     run_id = str(report.get("runId") or "").strip()
     if not run_id:
         raise ValueError("Report document can runId")
-    return {"_id": run_id, **deepcopy(report)}
+    return {**deepcopy(report), "_id": run_id}
 
 
 def web_prediction_document(row: dict[str, Any]) -> dict[str, Any]:
     request_id = str(row.get("requestId") or "").strip()
     if not request_id:
         raise ValueError("Web prediction cần requestId")
-    return {"_id": request_id, **deepcopy(row)}
+    return {**deepcopy(row), "_id": request_id}
 
 
 def upload_job_document(row: dict[str, Any]) -> dict[str, Any]:
     upload_id = str(row.get("uploadId") or "").strip()
     if not upload_id:
         raise ValueError("Upload job cần uploadId")
-    return {"_id": upload_id, **deepcopy(row)}
+    return {**deepcopy(row), "_id": upload_id}
 
 
 _PREDICTION_FIELDS = (
@@ -290,7 +291,7 @@ class PyMongoRepository:
         query: dict[str, Any] = {"runId": run_id}
         customer_query = str(filters.get("q", "")).strip()
         if customer_query:
-            query["customerID"] = {"$regex": customer_query, "$options": "i"}
+            query["customerID"] = {"$regex": re.escape(customer_query), "$options": "i"}
         for field in _FILTER_FIELDS:
             value = str(filters.get(field, "")).strip()
             if value:
