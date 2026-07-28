@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import unittest
 from unittest.mock import patch
+from urllib.parse import quote
 
 from src.serving.app import create_app
 from src.serving.mongo_repository import InMemoryRepository
@@ -88,6 +89,33 @@ class ServingAnalyticsApiTest(unittest.TestCase):
         self.assertIn("customerID,Churn,prediction,riskLevel", response.text.splitlines()[0])
         self.assertIn("c-2,No,,,Two year", response.text)
         self.assertNotIn("c-1,Yes", response.text)
+
+    def test_search_csv_escapes_formula_cells(self) -> None:
+        self.repository.upsert_clean_customer(
+            {
+                "runId": "run-1",
+                "customerID": "=2+2",
+                "Churn": "No",
+                "Contract": "Two year",
+            }
+        )
+
+        response = self.client.get("/api/search.csv?runId=run-1&q=%3D2%2B2")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("'=2+2", response.text)
+        self.assertNotIn("\n=2+2", response.text)
+
+    def test_legacy_csv_filename_rejects_raw_run_id(self) -> None:
+        malicious = 'evil"\r\nX-Header: injected'
+        response = self.client.get("/api/runs/" + quote(malicious, safe="") + "/customers.csv")
+
+        self.assertEqual(response.status_code, 200)
+        disposition = response.headers["Content-Disposition"]
+        self.assertNotIn(malicious, disposition)
+        self.assertNotIn("\r", disposition)
+        self.assertNotIn("\n", disposition)
+        self.assertIn("customers.csv", disposition)
 
     def test_legacy_customer_search_ignores_churn_filter(self) -> None:
         response = self.client.get("/api/runs/run-1/customers?Churn=Yes")

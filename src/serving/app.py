@@ -9,10 +9,31 @@ from typing import Any
 
 from flask import Flask, Response, jsonify, render_template, request
 from werkzeug.exceptions import HTTPException, NotFound
+from werkzeug.utils import secure_filename
 
 from src.common.constants import PREDICTION_DETAIL_COLUMNS
 from src.serving.mongo_repository import PyMongoRepository, Repository
 from src.serving.prediction_service import PredictionService, PredictionValidationError
+
+
+_CSV_FORMULA_PREFIXES = ("=", "+", "-", "@")
+
+
+def _sanitize_csv_cell(value: Any) -> Any:
+    """Neutralize spreadsheet formulas while preserving non-string values."""
+
+    if isinstance(value, str) and value.startswith(_CSV_FORMULA_PREFIXES):
+        return "'" + value
+    return value
+
+
+def _sanitize_csv_row(row: Mapping[str, Any]) -> dict[str, Any]:
+    return {key: _sanitize_csv_cell(value) for key, value in row.items()}
+
+
+def _csv_attachment_name(run_id: str, suffix: str, fallback: str) -> str:
+    safe_run_id = secure_filename(str(run_id))
+    return f"{safe_run_id}-{suffix}.csv" if safe_run_id else fallback
 
 
 def _legacy_filters() -> dict[str, str]:
@@ -241,12 +262,12 @@ def create_app(
             lineterminator="\n",
         )
         writer.writeheader()
-        writer.writerows(items)
+        writer.writerows(_sanitize_csv_row(item) for item in items)
         return Response(
             output.getvalue(),
             content_type="text/csv; charset=utf-8",
             headers={
-                "Content-Disposition": f'attachment; filename="{run_id}-search.csv"'
+                "Content-Disposition": f'attachment; filename="{_csv_attachment_name(run_id, "search-results", "search-results.csv")}"'
             },
         )
 
@@ -284,12 +305,12 @@ def create_app(
             lineterminator="\n",
         )
         writer.writeheader()
-        writer.writerows(items)
+        writer.writerows(_sanitize_csv_row(item) for item in items)
         return Response(
             output.getvalue(),
             content_type="text/csv; charset=utf-8",
             headers={
-                "Content-Disposition": f'attachment; filename="{run_id}-customers.csv"'
+                "Content-Disposition": f'attachment; filename="{_csv_attachment_name(run_id, "customers", "customers.csv")}"'
             },
         )
 
