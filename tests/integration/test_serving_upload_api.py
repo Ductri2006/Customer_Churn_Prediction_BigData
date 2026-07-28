@@ -7,6 +7,7 @@ from pathlib import Path
 
 from src.serving.app import create_app
 from src.serving.mongo_repository import InMemoryRepository
+from src.serving.prediction_service import PredictionValidationError
 
 
 FIXTURE = Path(__file__).parents[1] / "fixtures" / "web_batch_partial.csv"
@@ -17,7 +18,7 @@ class FakePredictionService:
 
     def predict(self, row, *, source):
         if int(row["tenure"]) < 0:
-            raise ValueError("tenure must be non-negative")
+            raise PredictionValidationError({"tenure": "must be non-negative"})
         return {
             "requestId": "req-" + row["customerID"],
             "customerID": row["customerID"],
@@ -65,6 +66,25 @@ class ServingUploadApiTest(unittest.TestCase):
         )
         self.assertEqual(response.status_code, 400)
         self.assertEqual(response.get_json()["error"]["code"], "INVALID_FILE")
+
+    def test_unexpected_prediction_error_returns_internal_error(self) -> None:
+        class BrokenPredictionService(FakePredictionService):
+            def predict(self, row, *, source):
+                raise RuntimeError("model backend unavailable")
+
+        client = create_app(
+            repository=InMemoryRepository(),
+            prediction_service=BrokenPredictionService(),
+            config={"TESTING": True, "WEB_ARTIFACT_ROOT": self.temp.name},
+        ).test_client()
+        with FIXTURE.open("rb") as handle:
+            response = client.post(
+                "/api/upload",
+                data={"file": (handle, "customers.csv")},
+                content_type="multipart/form-data",
+            )
+        self.assertEqual(response.status_code, 500)
+        self.assertEqual(response.get_json()["error"]["code"], "INTERNAL_ERROR")
 
 
 if __name__ == "__main__":

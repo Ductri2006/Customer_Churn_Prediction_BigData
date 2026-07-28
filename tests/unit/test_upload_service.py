@@ -8,6 +8,7 @@ import unittest
 from pathlib import Path
 
 from src.serving.mongo_repository import InMemoryRepository
+from src.serving.prediction_service import PredictionValidationError
 from src.serving.upload_service import UploadService
 
 
@@ -19,7 +20,7 @@ class FakePredictionService:
 
     def predict(self, row, *, source):
         if int(row["tenure"]) < 0:
-            raise ValueError("tenure must be non-negative")
+            raise PredictionValidationError({"tenure": "must be non-negative"})
         return {
             "requestId": "request-" + row["customerID"],
             "customerID": row["customerID"],
@@ -70,6 +71,45 @@ class UploadServiceTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 service.process(io.StringIO("customerID,gender\nx,Male\n"), original_filename="x.csv")
         self.assertEqual(prediction.calls, 0)
+
+    def test_unexpected_model_error_propagates_without_saving_upload_result(self) -> None:
+        class BrokenPredictionService(FakePredictionService):
+            def predict(self, row, *, source):
+                raise RuntimeError("model backend unavailable")
+
+        class TrackingRepository(InMemoryRepository):
+            upload_job_calls = 0
+
+            def save_upload_job(self, row):
+                self.upload_job_calls += 1
+                return super().save_upload_job(row)
+
+        repository = TrackingRepository()
+        with tempfile.TemporaryDirectory() as directory:
+            service = UploadService(BrokenPredictionService(), repository, Path(directory), max_rows=10)
+            with self.assertRaisesRegex(RuntimeError, "model backend unavailable"):
+                service.process(FIXTURE, original_filename="customers.csv")
+            self.assertFalse((Path(directory) / "uploads").exists())
+        self.assertEqual(repository.upload_job_calls, 0)
+
+    def test_repository_error_propagates_without_saving_upload_result(self) -> None:
+        class BrokenRepository(InMemoryRepository):
+            upload_job_calls = 0
+
+            def save_web_prediction(self, row):
+                raise RuntimeError("database unavailable")
+
+            def save_upload_job(self, row):
+                self.upload_job_calls += 1
+                return super().save_upload_job(row)
+
+        repository = BrokenRepository()
+        with tempfile.TemporaryDirectory() as directory:
+            service = UploadService(FakePredictionService(), repository, Path(directory), max_rows=10)
+            with self.assertRaisesRegex(RuntimeError, "database unavailable"):
+                service.process(FIXTURE, original_filename="customers.csv")
+            self.assertFalse((Path(directory) / "uploads").exists())
+        self.assertEqual(repository.upload_job_calls, 0)
 
 
 if __name__ == "__main__":

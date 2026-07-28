@@ -13,6 +13,7 @@ from uuid import uuid4
 from src.common.constants import BATCH_REQUIRED_COLUMNS
 from src.common.time_utils import utc_now_iso
 from src.serving.mongo_repository import Repository
+from src.serving.prediction_service import PredictionValidationError
 
 _CSV_FORMULA_PREFIXES = ("=", "+", "-", "@")
 
@@ -45,11 +46,8 @@ class UploadService:
         reasons: Counter[str] = Counter()
         for row_number, row in enumerate(rows, start=2):
             try:
-                prediction = dict(self.prediction_service.predict(row, source="UPLOAD"))
-                prediction["uploadId"] = upload_id
-                self.repository.save_web_prediction(prediction)
-                successes += 1
-            except Exception as error:
+                prediction = self.prediction_service.predict(row, source="UPLOAD")
+            except PredictionValidationError as error:
                 reason = self._error_reason(error)
                 reasons[reason] += 1
                 rejected.append(
@@ -60,6 +58,11 @@ class UploadService:
                         "rawRecord": json.dumps(dict(row), ensure_ascii=False, sort_keys=True),
                     }
                 )
+                continue
+            prediction = dict(prediction)
+            prediction["uploadId"] = upload_id
+            self.repository.save_web_prediction(prediction)
+            successes += 1
 
         rejected_path = self._write_rejected(upload_id, rejected)
         total = len(rows)
