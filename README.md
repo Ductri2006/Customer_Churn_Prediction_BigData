@@ -192,9 +192,11 @@ powershell -ExecutionPolicy Bypass -File scripts/run_concept1.ps1 `
 
 ### Beginner workflow: Concept 1 -> MongoDB -> web dashboard
 
-Thuc hien theo dung thu tu sau (chay tu thu muc repository):
+Chay tu thu muc repository. Chon mot trong hai nhanh ben duoi; khong dung cac duong dan local cua nhanh Local cho du lieu Hadoop.
 
-1. Chay Concept 1 local hoac Hadoop.
+#### Nhanh Local (duong dan tao boi `-Mode Local`)
+
+1. Chay Concept 1 local:
 
    ```powershell
    powershell -ExecutionPolicy Bypass -File scripts/run_concept1.ps1 `
@@ -205,9 +207,7 @@ Thuc hien theo dung thu tu sau (chay tu thu muc repository):
      -Mode Local
    ```
 
-   Muon chay Hadoop, doi `-Mode Local` thanh `-Mode Hadoop` va dung CSV du lieu cua ban.
-
-2. Import customers da lam sach, prediction va report vao MongoDB:
+2. Import cleaned customers, predictions va report:
 
    ```powershell
    .\.venv\Scripts\python.exe -m src.serving.import_reports `
@@ -220,18 +220,68 @@ Thuc hien theo dung thu tu sau (chay tu thu muc repository):
 
 3. Mo MongoDB Compass tai `mongodb://localhost:27017` va chon database `customer_churn`.
 
-4. Khoi dong web dashboard (model `.joblib` van nam tren filesystem, khong import vao MongoDB):
+4. Chay web dashboard:
 
    ```powershell
    powershell -ExecutionPolicy Bypass -File scripts/run_web.ps1 `
      -ModelPath artifacts\concept1\models\train-demo-001\churn_pipeline.joblib
    ```
 
-   Co the truyen them `-MongoUri`, `-Database`, `-Port`, `-UploadMaxMb` hoac `-UploadMaxRows` khi can.
+   Launcher chap nhan `Port` tu 1 den 65535, `UploadMaxMb` tu 1 den 1024 va `UploadMaxRows` tu 1 den 1000000; co the truyen them `-MongoUri` va `-Database` khi can.
 
 5. Mo `http://127.0.0.1:5000`.
 
-HDFS van la nguon batch chinh cho Concept 1; `.joblib` nam ngoai MongoDB de web prediction load truc tiep. MongoDB phuc vu profiles da lam sach, reports va lich su prediction tu web upload.
+#### Nhanh Hadoop (phai fetch/copy output ve local truoc khi import/web)
+
+1. Chay Concept 1 Hadoop (vi du dung `RunId demo-hadoop-001`):
+
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File scripts/run_concept1.ps1 `
+     -InputCsv ..\WA_Fn-UseC_-Telco-Customer-Churn.csv `
+     -RunId demo-hadoop-001 `
+     -TrainingRunId train-hadoop-001 `
+     -ModelVersion churn-lr-hadoop-v1 `
+     -Mode Hadoop
+   ```
+
+2. Sau khi Hadoop A/D va Huy B/C hoan tat, fetch Module A cleaned CSV (`valid.csv`), Module C `prediction_detail.csv` va Module D `final_report.json` tu HDFS vao local. Model `.joblib` da duoc tao local tai `artifacts\concept1\hadoop-work\<RunId>\model\churn_pipeline.joblib`; copy no vao cung thu muc web-input truoc khi launcher, khong import `.joblib` vao MongoDB:
+
+   ```powershell
+   $hadoopRunId = "demo-hadoop-001"
+   $hadoopLocalRoot = "artifacts\concept1\hadoop-work\$hadoopRunId\web-input"
+   powershell -ExecutionPolicy Bypass -File scripts/hadoop/fetch_hdfs_path.ps1 `
+     -HdfsPath "/customer-churn/runs/$hadoopRunId/module-a/valid/valid.csv" `
+     -LocalPath "$hadoopLocalRoot\cleaned\valid.csv"
+   powershell -ExecutionPolicy Bypass -File scripts/hadoop/fetch_hdfs_path.ps1 `
+     -HdfsPath "/customer-churn/runs/$hadoopRunId/module-c/details/prediction_detail.csv" `
+     -LocalPath "$hadoopLocalRoot\prediction_detail.csv"
+   powershell -ExecutionPolicy Bypass -File scripts/hadoop/fetch_hdfs_path.ps1 `
+     -HdfsPath "/customer-churn/runs/$hadoopRunId/module-d/reports/final_report.json" `
+     -LocalPath "$hadoopLocalRoot\final_report.json"
+   New-Item -ItemType Directory -Force "$hadoopLocalRoot\model" | Out-Null
+   Copy-Item "artifacts\concept1\hadoop-work\$hadoopRunId\model\churn_pipeline.joblib" `
+     "$hadoopLocalRoot\model\churn_pipeline.joblib"
+   ```
+
+3. Import cac file local vua fetch vao MongoDB:
+
+   ```powershell
+   .\.venv\Scripts\python.exe -m src.serving.import_reports `
+     --cleaned-customers artifacts\concept1\hadoop-work\demo-hadoop-001\web-input\cleaned\valid.csv `
+     --prediction-detail artifacts\concept1\hadoop-work\demo-hadoop-001\web-input\prediction_detail.csv `
+     --final-report artifacts\concept1\hadoop-work\demo-hadoop-001\web-input\final_report.json `
+     --mongo-uri mongodb://localhost:27017 `
+     --database customer_churn
+   ```
+
+4. Mo MongoDB Compass tai `mongodb://localhost:27017` va chon database `customer_churn`; sau do chay launcher voi model local:
+
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File scripts/run_web.ps1 `
+     -ModelPath artifacts\concept1\hadoop-work\demo-hadoop-001\web-input\model\churn_pipeline.joblib
+   ```
+
+5. Mo `http://127.0.0.1:5000`. HDFS van la nguon batch source-of-truth; MongoDB phuc vu cleaned profiles, reports va lich su prediction tu web, con `.joblib` nam ngoai MongoDB.
 
 Tai lieu huong dan chi tiet:
 
