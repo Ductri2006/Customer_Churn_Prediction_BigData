@@ -196,12 +196,14 @@ MongoDB Compass ket noi `mongodb://localhost:27017`. Sau D4, import report:
 
 ```powershell
 .\.venv\Scripts\python.exe -m src.serving.import_reports `
-  --prediction-detail artifacts/concept1/runs/demo-local-001/module-c/details/prediction_detail.csv `
-  --final-report artifacts/concept1/runs/demo-local-001/module-d/reports/final_report.json `
+  --cleaned-customers artifacts\concept1\runs\demo-local-001\module-a\valid\valid.csv `
+  --prediction-detail artifacts\concept1\runs\demo-local-001\module-c\details\prediction_detail.csv `
+  --final-report artifacts\concept1\runs\demo-local-001\module-d\reports\final_report.json `
+  --mongo-uri mongodb://localhost:27017 `
   --database customer_churn
 ```
 
-Sau do chay API bang `.\.venv\Scripts\python.exe -m src.serving.app` va mo `http://127.0.0.1:5000`. Trong Compass se thay collection `prediction_details` va `evaluation_reports`.
+Sau do chay API bang `.\.venv\Scripts\python.exe -m src.serving.app` va mo `http://127.0.0.1:5000`. Trong Compass se thay collection `cleaned_customers`, `prediction_details` va `evaluation_reports`.
 
 Tai lieu huong dan chi tiet:
 

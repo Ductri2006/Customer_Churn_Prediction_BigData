@@ -1,0 +1,10 @@
+{
+  "runId": "run-1",
+  "modelVersion": "model-v1",
+  "status": "SUCCESS",
+  "evaluation": {
+    "metrics": {
+      "accuracy": 1.0
+    }
+  }
+}

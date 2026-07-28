@@ -1,0 +1,5 @@
+runId,customerID,prediction,riskLevel,probability,modelVersion
+run-1,c-001,CHURN,HIGH,0.91,model-v1
+run-1,c-002,STAY,LOW,0.12,model-v1
+run-1,c-003,CHURN,MEDIUM,0.63,model-v1
+run-1,c-004,STAY,LOW,0.08,model-v1
