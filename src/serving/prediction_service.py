@@ -1,0 +1,177 @@
+from __future__ import annotations
+
+from collections.abc import Mapping
+from pathlib import Path
+from typing import Any
+from uuid import uuid4
+
+import numpy as np
+import pandas as pd
+
+from src.common.constants import (
+    CATEGORICAL_COLUMNS,
+    FEATURE_COLUMNS,
+    ID_COLUMN,
+)
+from src.common.data_contracts import CATEGORY_VALUES
+from src.common.model_artifact import load_model_artifact
+from src.common.time_utils import utc_now_iso
+from src.module_c.risk import classify_probability, risk_level
+
+
+class PredictionValidationError(ValueError):
+    def __init__(self, fields: dict[str, str]) -> None:
+        self.fields = fields
+        super().__init__("Dữ liệu khách hàng chưa hợp lệ")
+
+
+def _required_text(
+    payload: Mapping[str, Any],
+    column: str,
+    errors: dict[str, str],
+) -> str | None:
+    value = payload.get(column)
+    if value is None:
+        errors[column] = "Trường này là bắt buộc"
+        return None
+    text = str(value).strip()
+    if not text:
+        errors[column] = "Trường này là bắt buộc"
+        return None
+    return text
+
+
+def _non_negative_integer(
+    payload: Mapping[str, Any],
+    column: str,
+    errors: dict[str, str],
+) -> int | None:
+    raw = _required_text(payload, column, errors)
+    if raw is None:
+        return None
+    try:
+        value = int(raw)
+    except ValueError:
+        errors[column] = "Phải là số nguyên không âm"
+        return None
+    if value < 0:
+        errors[column] = "Không được âm"
+        return None
+    return value
+
+
+def _non_negative_decimal(
+    payload: Mapping[str, Any],
+    column: str,
+    errors: dict[str, str],
+    *,
+    allow_blank: bool = False,
+) -> float | None:
+    value = payload.get(column)
+    if value is None:
+        errors[column] = "Trường này là bắt buộc"
+        return None
+    raw = str(value).strip()
+    if allow_blank and not raw:
+        return float(np.nan)
+    if not raw:
+        errors[column] = "Trường này là bắt buộc"
+        return None
+    try:
+        parsed = float(raw)
+    except ValueError:
+        errors[column] = "Phải là số không âm"
+        return None
+    if not np.isfinite(parsed) or parsed < 0:
+        errors[column] = "Phải là số không âm"
+        return None
+    return parsed
+
+
+def _category(
+    payload: Mapping[str, Any],
+    column: str,
+    errors: dict[str, str],
+) -> str | None:
+    raw = _required_text(payload, column, errors)
+    if raw is None:
+        return None
+    canonical_by_case = {
+        value.casefold(): value for value in CATEGORY_VALUES[column]
+    }
+    canonical = canonical_by_case.get(raw.casefold())
+    if canonical is None:
+        errors[column] = f"Chỉ nhận một trong {list(CATEGORY_VALUES[column])}"
+    return canonical
+
+
+def validate_prediction_payload(payload: Mapping[str, Any]) -> dict[str, Any]:
+    errors: dict[str, str] = {}
+    normalized: dict[str, Any] = {}
+
+    normalized[ID_COLUMN] = _required_text(payload, ID_COLUMN, errors)
+
+    senior_citizen = _non_negative_integer(payload, "SeniorCitizen", errors)
+    if senior_citizen is not None and senior_citizen not in {0, 1}:
+        errors["SeniorCitizen"] = "Chỉ nhận 0 hoặc 1"
+    normalized["SeniorCitizen"] = senior_citizen
+    normalized["tenure"] = _non_negative_integer(payload, "tenure", errors)
+    normalized["MonthlyCharges"] = _non_negative_decimal(
+        payload, "MonthlyCharges", errors
+    )
+    normalized["TotalCharges"] = _non_negative_decimal(
+        payload, "TotalCharges", errors, allow_blank=True
+    )
+
+    for column in CATEGORICAL_COLUMNS:
+        normalized[column] = _category(payload, column, errors)
+
+    if errors:
+        raise PredictionValidationError(errors)
+
+    return {
+        ID_COLUMN: normalized[ID_COLUMN],
+        **{column: normalized[column] for column in FEATURE_COLUMNS},
+    }
+
+
+class PredictionService:
+    def __init__(self, pipeline: Any, metadata: dict[str, Any]) -> None:
+        self._pipeline = pipeline
+        self.metadata = metadata
+
+    @classmethod
+    def from_artifact(cls, model_path: Path) -> "PredictionService":
+        pipeline, metadata = load_model_artifact(model_path)
+        return cls.from_components(pipeline, metadata)
+
+    @classmethod
+    def from_components(
+        cls,
+        pipeline: Any,
+        metadata: Mapping[str, Any],
+    ) -> "PredictionService":
+        return cls(pipeline, dict(metadata))
+
+    def predict(self, payload: Mapping[str, Any], *, source: str) -> dict[str, Any]:
+        normalized = validate_prediction_payload(payload)
+        frame = pd.DataFrame(
+            [[normalized[column] for column in FEATURE_COLUMNS]],
+            columns=FEATURE_COLUMNS,
+        )
+        probabilities = self._pipeline.predict_proba(frame)
+        probability = float(np.asarray(probabilities)[0, 1])
+        threshold = float(self.metadata["threshold"])
+        return {
+            "requestId": str(uuid4()),
+            "customerID": normalized[ID_COLUMN],
+            "source": source,
+            "modelVersion": str(self.metadata["modelVersion"]),
+            "probability": probability,
+            "prediction": classify_probability(probability, threshold),
+            "riskLevel": risk_level(probability),
+            "featureSnapshot": {
+                column: normalized[column] for column in FEATURE_COLUMNS
+            },
+            "createdAt": utc_now_iso(),
+        }
