@@ -71,6 +71,7 @@ class Repository(Protocol):
     def upsert_report(self, report: dict[str, Any]) -> None: ...
     def save_web_prediction(self, row: dict[str, Any]) -> None: ...
     def get_web_prediction(self, request_id: str) -> dict[str, Any] | None: ...
+    def delete_web_predictions_by_upload(self, upload_id: str) -> None: ...
     def save_upload_job(self, row: dict[str, Any]) -> None: ...
     def get_upload_job(self, upload_id: str) -> dict[str, Any] | None: ...
     def list_runs(self) -> list[dict[str, Any]]: ...
@@ -110,6 +111,15 @@ class InMemoryRepository:
     def get_web_prediction(self, request_id: str) -> dict[str, Any] | None:
         value = self._web_predictions.get(str(request_id))
         return _public_document(value) if value is not None else None
+
+    def delete_web_predictions_by_upload(self, upload_id: str) -> None:
+        matching = [
+            request_id
+            for request_id, row in self._web_predictions.items()
+            if str(row.get("uploadId", "")) == str(upload_id)
+        ]
+        for request_id in matching:
+            del self._web_predictions[request_id]
 
     def save_upload_job(self, row: dict[str, Any]) -> None:
         document = upload_job_document(row)
@@ -246,6 +256,9 @@ class PyMongoRepository:
 
     def get_web_prediction(self, request_id: str) -> dict[str, Any] | None:
         return self._web_predictions.find_one({"_id": str(request_id)}, {"_id": 0})
+
+    def delete_web_predictions_by_upload(self, upload_id: str) -> None:
+        self._web_predictions.delete_many({"uploadId": str(upload_id)})
 
     def save_upload_job(self, row: dict[str, Any]) -> None:
         document = upload_job_document(row)

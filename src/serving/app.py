@@ -14,7 +14,11 @@ from werkzeug.utils import secure_filename
 from src.common.constants import PREDICTION_DETAIL_COLUMNS
 from src.serving.mongo_repository import PyMongoRepository, Repository
 from src.serving.prediction_service import PredictionService, PredictionValidationError
-from src.serving.upload_service import UploadService, UploadTooManyRowsError
+from src.serving.upload_service import (
+    UploadInvalidCsvError,
+    UploadService,
+    UploadTooManyRowsError,
+)
 
 
 _CSV_FORMULA_PREFIXES = ("=", "+", "-", "@")
@@ -210,12 +214,12 @@ def create_app(
             return api_error("INVALID_FILE", "Chi chap nhan tep .csv", 400)
         try:
             result = app.extensions["upload_service"].process(
-                io.BytesIO(upload_file.read()), original_filename=filename
+                upload_file.stream, original_filename=filename
             )
         except UploadTooManyRowsError as error:
             return api_error("MAX_ROWS_EXCEEDED", str(error), 400)
-        except ValueError as error:
-            return api_error("VALIDATION_ERROR", str(error), 400)
+        except UploadInvalidCsvError as error:
+            return api_error("INVALID_CSV", str(error), 400)
         return jsonify(public_upload_job(result)), 201
 
     @app.get("/api/uploads/<upload_id>")

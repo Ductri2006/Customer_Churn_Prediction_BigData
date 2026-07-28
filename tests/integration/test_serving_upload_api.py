@@ -86,6 +86,25 @@ class ServingUploadApiTest(unittest.TestCase):
         self.assertEqual(response.status_code, 500)
         self.assertEqual(response.get_json()["error"]["code"], "INTERNAL_ERROR")
 
+    def test_unexpected_prediction_value_error_returns_internal_error(self) -> None:
+        class BrokenPredictionService(FakePredictionService):
+            def predict(self, row, *, source):
+                raise ValueError("model output malformed")
+
+        client = create_app(
+            repository=InMemoryRepository(),
+            prediction_service=BrokenPredictionService(),
+            config={"TESTING": True, "WEB_ARTIFACT_ROOT": self.temp.name},
+        ).test_client()
+        with FIXTURE.open("rb") as handle:
+            response = client.post(
+                "/api/upload",
+                data={"file": (handle, "customers.csv")},
+                content_type="multipart/form-data",
+            )
+        self.assertEqual(response.status_code, 500)
+        self.assertEqual(response.get_json()["error"]["code"], "INTERNAL_ERROR")
+
 
 if __name__ == "__main__":
     unittest.main()

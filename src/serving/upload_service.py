@@ -22,6 +22,10 @@ class UploadTooManyRowsError(ValueError):
     """Raised before prediction when a CSV exceeds the configured row limit."""
 
 
+class UploadInvalidCsvError(ValueError):
+    """Raised for malformed, undecodable, or schema-invalid CSV input."""
+
+
 class UploadService:
     def __init__(
         self,
@@ -35,14 +39,17 @@ class UploadService:
         self.artifact_root = Path(artifact_root)
         self.max_rows = max(1, int(max_rows))
 
-    def process(self, csv_source: Path | str | TextIO | io.BytesIO, *, original_filename: str) -> dict[str, Any]:
+    def process(
+        self,
+        csv_source: Path | str | TextIO | BinaryIO,
+        *,
+        original_filename: str,
+    ) -> dict[str, Any]:
         upload_id = str(uuid4())
         rows = self._read_rows(csv_source)
-        if len(rows) > self.max_rows:
-            raise UploadTooManyRowsError(f"CSV vuot qua gioi han {self.max_rows} dong")
 
         rejected: list[dict[str, Any]] = []
-        successes = 0
+        predictions: list[dict[str, Any]] = []
         reasons: Counter[str] = Counter()
         for row_number, row in enumerate(rows, start=2):
             try:
@@ -61,51 +68,94 @@ class UploadService:
                 continue
             prediction = dict(prediction)
             prediction["uploadId"] = upload_id
-            self.repository.save_web_prediction(prediction)
-            successes += 1
+            predictions.append(prediction)
 
-        rejected_path = self._write_rejected(upload_id, rejected)
         total = len(rows)
+        successes = len(predictions)
         status = "SUCCESS" if not rejected else "PARTIAL_SUCCESS" if successes else "FAILED"
-        now = utc_now_iso()
+        created_at = utc_now_iso()
         model_version = str(getattr(self.prediction_service, "metadata", {}).get("modelVersion", ""))
-        job = {
+        job_base = {
             "uploadId": upload_id,
             "originalFilename": original_filename,
             "modelVersion": model_version,
-            "status": status,
             "totalRows": total,
             "successRows": successes,
             "rejectedRows": len(rejected),
             "rejectionReasons": dict(reasons),
-            "createdAt": now,
-            "completedAt": now,
+            "createdAt": created_at,
         }
-        self.repository.save_upload_job(job)
+        self.repository.save_upload_job(
+            {**job_base, "status": "PROCESSING", "completedAt": None}
+        )
+        try:
+            rejected_path = self._write_rejected(upload_id, rejected)
+            for prediction in predictions:
+                self.repository.save_web_prediction(prediction)
+            job = {**job_base, "status": status, "completedAt": utc_now_iso()}
+            self.repository.save_upload_job(job)
+        except Exception as error:
+            try:
+                self.repository.delete_web_predictions_by_upload(upload_id)
+            except Exception:
+                pass
+            failed_job = {
+                **job_base,
+                "status": "FAILED",
+                "error": str(error) or error.__class__.__name__,
+                "completedAt": utc_now_iso(),
+            }
+            try:
+                self.repository.save_upload_job(failed_job)
+            except Exception as failed_job_error:
+                raise failed_job_error from error
+            raise
         return {**job, "rejectedPath": str(rejected_path)}
 
     def _read_rows(self, source: Path | str | TextIO | BinaryIO) -> list[dict[str, str]]:
         close = False
-        if isinstance(source, (str, Path)):
-            handle = Path(source).open("r", encoding="utf-8-sig", newline="")
-            close = True
-        elif isinstance(source, io.TextIOBase):
-            handle = source
-        else:
-            content = source.read()
-            if isinstance(content, bytes):
-                content = content.decode("utf-8-sig")
-            handle = io.StringIO(str(content), newline="")
-            close = True
+        handle: TextIO | None = None
         try:
+            if isinstance(source, (str, Path)):
+                handle = Path(source).open("r", encoding="utf-8-sig", newline="")
+                close = True
+            elif isinstance(source, io.TextIOBase):
+                handle = source
+            else:
+                handle = io.TextIOWrapper(source, encoding="utf-8-sig", newline="")
+                close = True
             reader = csv.DictReader(handle)
             headers = [str(value or "").strip() for value in (reader.fieldnames or [])]
             missing = [column for column in BATCH_REQUIRED_COLUMNS if column not in headers]
             if missing:
-                raise ValueError(f"CSV thieu cot bat buoc: {', '.join(missing)}")
-            return [{str(key): (value if value is not None else "") for key, value in row.items() if key is not None} for row in reader]
+                raise UploadInvalidCsvError(f"CSV thieu cot bat buoc: {', '.join(missing)}")
+            rows: list[dict[str, str]] = []
+            for row_index, row in enumerate(reader, start=1):
+                if row_index > self.max_rows:
+                    raise UploadTooManyRowsError(
+                        f"CSV vuot qua gioi han {self.max_rows} dong"
+                    )
+                rows.append(
+                    {
+                        str(key): (value if value is not None else "")
+                        for key, value in row.items()
+                        if key is not None
+                    }
+                )
+            return rows
+        except (UploadInvalidCsvError, UploadTooManyRowsError):
+            raise
+        except (
+            OSError,
+            UnicodeError,
+            csv.Error,
+            TypeError,
+            ValueError,
+            AttributeError,
+        ) as error:
+            raise UploadInvalidCsvError(f"CSV khong hop le: {error}") from error
         finally:
-            if close:
+            if close and handle is not None:
                 handle.close()
 
     def _write_rejected(self, upload_id: str, rows: list[dict[str, Any]]) -> Path:

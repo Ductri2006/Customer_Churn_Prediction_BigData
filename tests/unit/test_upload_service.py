@@ -9,7 +9,11 @@ from pathlib import Path
 
 from src.serving.mongo_repository import InMemoryRepository
 from src.serving.prediction_service import PredictionValidationError
-from src.serving.upload_service import UploadService
+from src.serving.upload_service import (
+    UploadInvalidCsvError,
+    UploadService,
+    UploadTooManyRowsError,
+)
 
 
 FIXTURE = Path(__file__).parents[1] / "fixtures" / "web_batch_partial.csv"
@@ -68,8 +72,37 @@ class UploadServiceTest(unittest.TestCase):
         prediction = CountingPredictionService()
         with tempfile.TemporaryDirectory() as directory:
             service = UploadService(prediction, InMemoryRepository(), Path(directory), max_rows=10)
-            with self.assertRaises(ValueError):
+            with self.assertRaises(UploadInvalidCsvError):
                 service.process(io.StringIO("customerID,gender\nx,Male\n"), original_filename="x.csv")
+        self.assertEqual(prediction.calls, 0)
+
+    def test_row_limit_stops_at_max_plus_one_before_inference(self) -> None:
+        header = FIXTURE.read_text(encoding="utf-8").splitlines()[0]
+        valid = FIXTURE.read_text(encoding="utf-8").splitlines()[1]
+
+        class GuardedCsv(io.StringIO):
+            reads = 0
+
+            def __next__(self):
+                self.reads += 1
+                if self.reads > 4:  # header + max_rows + one overflow row
+                    raise AssertionError("reader consumed beyond max_rows + 1")
+                return super().__next__()
+
+        class CountingPredictionService(FakePredictionService):
+            calls = 0
+
+            def predict(self, row, *, source):
+                self.calls += 1
+                return super().predict(row, source=source)
+
+        source = GuardedCsv("\n".join([header, valid, valid, valid, valid, valid]) + "\n")
+        prediction = CountingPredictionService()
+        with tempfile.TemporaryDirectory() as directory:
+            service = UploadService(prediction, InMemoryRepository(), Path(directory), max_rows=2)
+            with self.assertRaises(UploadTooManyRowsError):
+                service.process(source, original_filename="large.csv")
+        self.assertEqual(source.reads, 4)
         self.assertEqual(prediction.calls, 0)
 
     def test_unexpected_model_error_propagates_without_saving_upload_result(self) -> None:
@@ -92,24 +125,35 @@ class UploadServiceTest(unittest.TestCase):
             self.assertFalse((Path(directory) / "uploads").exists())
         self.assertEqual(repository.upload_job_calls, 0)
 
-    def test_repository_error_propagates_without_saving_upload_result(self) -> None:
+    def test_mid_save_failure_removes_predictions_and_saves_failed_job(self) -> None:
         class BrokenRepository(InMemoryRepository):
-            upload_job_calls = 0
+            prediction_calls = 0
+            latest_upload_id = ""
 
             def save_web_prediction(self, row):
-                raise RuntimeError("database unavailable")
+                self.prediction_calls += 1
+                if self.prediction_calls == 2:
+                    raise RuntimeError("database unavailable")
+                return super().save_web_prediction(row)
 
             def save_upload_job(self, row):
-                self.upload_job_calls += 1
+                self.latest_upload_id = row["uploadId"]
                 return super().save_upload_job(row)
 
         repository = BrokenRepository()
+        content = FIXTURE.read_text(encoding="utf-8").replace("bad-001,Male,0,No,No,-1", "bad-001,Male,0,No,No,1")
         with tempfile.TemporaryDirectory() as directory:
             service = UploadService(FakePredictionService(), repository, Path(directory), max_rows=10)
             with self.assertRaisesRegex(RuntimeError, "database unavailable"):
-                service.process(FIXTURE, original_filename="customers.csv")
-            self.assertFalse((Path(directory) / "uploads").exists())
-        self.assertEqual(repository.upload_job_calls, 0)
+                service.process(io.StringIO(content), original_filename="customers.csv")
+
+        self.assertIsNone(repository.get_web_prediction("request-valid-001"))
+        self.assertIsNone(repository.get_web_prediction("request-bad-001"))
+        failed = repository.get_upload_job(repository.latest_upload_id)
+        self.assertEqual(failed["status"], "FAILED")
+        self.assertEqual(failed["totalRows"], 2)
+        self.assertEqual(failed["successRows"], 2)
+        self.assertIn("database unavailable", failed["error"])
 
 
 if __name__ == "__main__":
