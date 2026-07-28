@@ -7,13 +7,14 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
-from flask import Flask, Response, jsonify, render_template, request
+from flask import Flask, Response, jsonify, render_template, request, send_file
 from werkzeug.exceptions import HTTPException, NotFound
 from werkzeug.utils import secure_filename
 
 from src.common.constants import PREDICTION_DETAIL_COLUMNS
 from src.serving.mongo_repository import PyMongoRepository, Repository
 from src.serving.prediction_service import PredictionService, PredictionValidationError
+from src.serving.upload_service import UploadService, UploadTooManyRowsError
 
 
 _CSV_FORMULA_PREFIXES = ("=", "+", "-", "@")
@@ -73,6 +74,8 @@ def create_app(
     app = Flask(__name__)
     app.config.from_mapping(
         UPLOAD_MAX_MB=int(os.environ.get("UPLOAD_MAX_MB", "10")),
+        UPLOAD_MAX_ROWS=int(os.environ.get("UPLOAD_MAX_ROWS", "10000")),
+        WEB_ARTIFACT_ROOT=os.environ.get("WEB_ARTIFACT_ROOT", "artifacts/web"),
         MODEL_PATH=os.environ.get("MODEL_PATH", ""),
     )
     if config:
@@ -106,6 +109,16 @@ def create_app(
 
     app.extensions["repository"] = active_repository
     app.extensions["prediction_service"] = active_prediction_service
+    app.extensions["upload_service"] = (
+        UploadService(
+            prediction_service=active_prediction_service,
+            repository=active_repository,
+            artifact_root=Path(str(app.config["WEB_ARTIFACT_ROOT"])),
+            max_rows=app.config["UPLOAD_MAX_ROWS"],
+        )
+        if active_prediction_service is not None and active_repository is not None
+        else None
+    )
     app.extensions["initialization_errors"] = initialization_errors
 
     @app.errorhandler(404)
@@ -178,6 +191,55 @@ def create_app(
         active_repository.save_web_prediction(prediction)
         saved = active_repository.get_web_prediction(str(prediction["requestId"]))
         return jsonify(prediction if saved is None else saved), 201
+
+    def public_upload_job(job: dict[str, Any]) -> dict[str, Any]:
+        result = {key: value for key, value in job.items() if key != "rejectedPath"}
+        if result.get("rejectedRows", 0):
+            result["rejectedUrl"] = f"/api/uploads/{result['uploadId']}/rejected.csv"
+        return result
+
+    @app.post("/api/upload")
+    def upload() -> Response | tuple[Response, int]:
+        if active_prediction_service is None or active_repository is None:
+            return api_error("SERVICE_UNAVAILABLE", "Dich vu du doan chua san sang", 503)
+        upload_file = request.files.get("file")
+        if upload_file is None or not upload_file.filename:
+            return api_error("INVALID_FILE", "Can chon mot tep CSV", 400)
+        filename = secure_filename(upload_file.filename)
+        if not filename or not filename.casefold().endswith(".csv"):
+            return api_error("INVALID_FILE", "Chi chap nhan tep .csv", 400)
+        try:
+            result = app.extensions["upload_service"].process(
+                io.BytesIO(upload_file.read()), original_filename=filename
+            )
+        except UploadTooManyRowsError as error:
+            return api_error("MAX_ROWS_EXCEEDED", str(error), 400)
+        except ValueError as error:
+            return api_error("VALIDATION_ERROR", str(error), 400)
+        return jsonify(public_upload_job(result)), 201
+
+    @app.get("/api/uploads/<upload_id>")
+    def upload_status(upload_id: str) -> Response | tuple[Response, int]:
+        if active_repository is None:
+            return api_error("SERVICE_UNAVAILABLE", "Repository chua san sang", 503)
+        job = active_repository.get_upload_job(upload_id)
+        if job is None:
+            return api_error("NOT_FOUND", "Khong tim thay uploadId", 404)
+        return jsonify(public_upload_job(job))
+
+    @app.get("/api/uploads/<upload_id>/rejected.csv")
+    def upload_rejected(upload_id: str) -> Response | tuple[Response, int]:
+        if active_repository is None:
+            return api_error("SERVICE_UNAVAILABLE", "Repository chua san sang", 503)
+        if active_repository.get_upload_job(upload_id) is None:
+            return api_error("NOT_FOUND", "Khong tim thay uploadId", 404)
+        safe_id = secure_filename(upload_id)
+        if safe_id != upload_id or not safe_id:
+            return api_error("NOT_FOUND", "Khong tim thay uploadId", 404)
+        path = Path(str(app.config["WEB_ARTIFACT_ROOT"])) / "uploads" / safe_id / "rejected.csv"
+        if not path.is_file():
+            return api_error("NOT_FOUND", "Khong tim thay tep rejected.csv", 404)
+        return send_file(path, mimetype="text/csv", as_attachment=True, download_name="rejected.csv")
 
     @app.get("/api/runs")
     def runs() -> Response:
