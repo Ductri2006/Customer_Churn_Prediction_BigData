@@ -34,6 +34,9 @@ def _required_text(
     if value is None:
         errors[column] = "Trường này là bắt buộc"
         return None
+    if isinstance(value, (float, np.floating)) and not np.isfinite(value):
+        errors[column] = "Không được là NaN hoặc vô cực"
+        return None
     text = str(value).strip()
     if not text:
         errors[column] = "Trường này là bắt buộc"

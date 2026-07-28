@@ -101,6 +101,15 @@ class PredictionServiceTest(unittest.TestCase):
             {"customerID", "MonthlyCharges", "SeniorCitizen"},
         )
 
+    def test_non_finite_customer_id_is_rejected(self) -> None:
+        payload = valid_payload()
+        payload["customerID"] = np.nan
+
+        with self.assertRaises(PredictionValidationError) as context:
+            validate_prediction_payload(payload)
+
+        self.assertIn("customerID", context.exception.fields)
+
     def test_from_artifact_loads_pipeline_and_metadata(self) -> None:
         pipeline = FakePipeline()
         metadata = {"modelVersion": "artifact-v1", "threshold": 0.5}
