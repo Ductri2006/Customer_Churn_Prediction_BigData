@@ -8,7 +8,7 @@ from pathlib import Path
 from src.module_a.run import run_module_a
 
 
-FIXTURE = Path(__file__).parents[1] / "fixtures" / "telco_small.csv"
+FIXTURE = Path(__file__).parents[1] / "fixtures" / "telco_test.csv"
 
 
 class ModuleALocalIntegrationTest(unittest.TestCase):

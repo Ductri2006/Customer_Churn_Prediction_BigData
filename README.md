@@ -42,10 +42,10 @@ Chạy từ PowerShell tại thư mục repository:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts/run_concept1.ps1 `
-  -InputCsv tests/fixtures/telco_small.csv `
-  -RunId concept1-demo-001 `
-  -TrainingRunId train-demo-001 `
-  -ModelVersion churn-lr-demo-v1 `
+  -InputCsv data/WA_Fn-UseC_-Telco-Customer-Churn.csv `
+  -RunId concept1-final-7043 `
+  -TrainingRunId train-final-7043 `
+  -ModelVersion churn-final-7043-v1 `
   -Distro Ubuntu `
   -InitializeHdfsIfEmpty
 ```
@@ -63,21 +63,21 @@ và kiểm tra reconciliation cuối cùng. Các output nằm trên HDFS:
 Có thể chạy từng phần khi cần:
 
 ```powershell
-.\scripts\hadoop\run_module_a.ps1 -InputCsv tests/fixtures/telco_small.csv `
-  -RunId concept1-demo-001 -Distro Ubuntu
-.\scripts\hadoop\run_module_bc.ps1 -RunId concept1-demo-001 `
-  -TrainingRunId train-demo-001 -ModelVersion churn-lr-demo-v1 -Distro Ubuntu
+.\scripts\hadoop\run_module_a.ps1 -InputCsv data/WA_Fn-UseC_-Telco-Customer-Churn.csv `
+  -RunId concept1-final-7043 -Distro Ubuntu
+.\scripts\hadoop\run_module_bc.ps1 -RunId concept1-final-7043 `
+  -TrainingRunId train-final-7043 -ModelVersion churn-final-7043-v1 -Distro Ubuntu
 .\scripts\hadoop\run_module_d.ps1 `
-  -InputHdfs /customer-churn/runs/concept1-demo-001/module-c `
-  -RunId concept1-demo-001 -ModelVersion churn-lr-demo-v1 -Distro Ubuntu
+  -InputHdfs /customer-churn/runs/concept1-final-7043/module-c `
+  -RunId concept1-final-7043 -ModelVersion churn-final-7043-v1 -Distro Ubuntu
 ```
 
 Kiểm chứng:
 
 ```bash
 bash scripts/hadoop/verify_concept1.sh \
-  --run-id concept1-demo-001 \
-  --model-version churn-lr-demo-v1 \
+  --run-id concept1-final-7043 \
+  --model-version churn-final-7043-v1 \
   --hdfs-root /customer-churn
 ```
 
@@ -95,8 +95,8 @@ Có thể thực hiện toàn bộ bước serving bằng một lệnh:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts/run_serving_from_hdfs.ps1 `
-  -RunId concept1-demo-001 `
-  -ModelVersion churn-lr-demo-v1 `
+  -RunId concept1-final-7043 `
+  -ModelVersion churn-final-7043-v1 `
   -MongoUri mongodb://127.0.0.1:27017 `
   -Database customer_churn `
   -Distro Ubuntu
@@ -106,6 +106,8 @@ Script kiểm tra/khởi động MongoDB, fetch output đã commit từ HDFS, up
 MongoDB và mở web tại `http://127.0.0.1:5000`. Nếu Windows service không thể
 khởi động do thiếu quyền Administrator, script chạy user-mode `mongod` với dữ
 liệu tại `.runtime/mongodb` và giới hạn WiredTiger cache 256 MB.
+
+Thêm `-NoWeb` nếu chỉ cần fetch và import MongoDB, không mở Flask server.
 
 - [Architecture](docs/architecture.md)
 - [Concept 1 end-to-end diagrams](docs/diagrams/concept1_full/README.md)

@@ -34,13 +34,13 @@ def import_run(
     if not isinstance(raw_run_id, str) or not raw_run_id.strip():
         raise ValueError("Final report must contain a non-empty string runId")
     run_id = raw_run_id.strip()
-    prepared_report = {**report, "runId": run_id}
+    imported_at = utc_now_iso()
+    prepared_report = {**report, "runId": run_id, "importedAt": imported_at}
 
     cleaned_rows = _read_csv(cleaned_customers, RAW_COLUMNS, "Cleaned customers")
     prediction_rows = _read_csv(
         prediction_detail, PREDICTION_DETAIL_COLUMNS, "Prediction detail"
     )
-    imported_at = utc_now_iso()
 
     prepared_cleaned: list[dict[str, Any]] = []
     for row_number, row in enumerate(cleaned_rows, start=2):

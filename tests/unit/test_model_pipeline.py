@@ -13,7 +13,7 @@ from src.common.model_artifact import load_model_artifact
 from src.module_b.training.train import train_model
 
 
-FIXTURE = Path(__file__).parents[1] / "fixtures" / "telco_small.csv"
+FIXTURE = Path(__file__).parents[1] / "fixtures" / "telco_test.csv"
 
 
 class ModelPipelineContractTest(unittest.TestCase):

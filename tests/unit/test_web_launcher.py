@@ -41,9 +41,7 @@ class WebLauncherTests(unittest.TestCase):
     [Parameter(Mandatory = $true)][string]$ModelPath,
     [string]$MongoUri = "mongodb://localhost:27017",
     [string]$Database = "customer_churn",
-    [int]$Port = 5000,
-    [int]$UploadMaxMb = 10,
-    [int]$UploadMaxRows = 10000
+    [int]$Port = 5000
 )"""
 
         self.assertIn(expected_parameters, script)
@@ -52,9 +50,6 @@ class WebLauncherTests(unittest.TestCase):
             "MONGO_URI",
             "MONGO_DATABASE",
             "PORT",
-            "UPLOAD_MAX_MB",
-            "UPLOAD_MAX_ROWS",
-            "WEB_ARTIFACT_ROOT",
         ):
             self.assertIn(f"$env:{name}", script)
         self.assertIn("& $python -m src.serving.app", script)
@@ -75,26 +70,6 @@ class WebLauncherTests(unittest.TestCase):
 
                 self.assertNotEqual(0, completed.returncode)
                 self.assertIn("Port phải từ 1 đến 65535", output)
-                self.assertNotIn("Không tìm thấy model", output)
-
-    def test_upload_max_mb_outside_valid_range_stops_before_model_loading(self) -> None:
-        for value in ("0", "1025"):
-            with self.subTest(value=value):
-                completed = self._run_launcher("-UploadMaxMb", value)
-                output = completed.stdout + completed.stderr
-
-                self.assertNotEqual(0, completed.returncode)
-                self.assertIn("UploadMaxMb phải từ 1 đến 1024", output)
-                self.assertNotIn("Không tìm thấy model", output)
-
-    def test_upload_max_rows_outside_valid_range_stops_before_model_loading(self) -> None:
-        for value in ("0", "1000001"):
-            with self.subTest(value=value):
-                completed = self._run_launcher("-UploadMaxRows", value)
-                output = completed.stdout + completed.stderr
-
-                self.assertNotEqual(0, completed.returncode)
-                self.assertIn("UploadMaxRows phải từ 1 đến 1000000", output)
                 self.assertNotIn("Không tìm thấy model", output)
 
 

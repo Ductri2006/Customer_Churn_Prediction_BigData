@@ -30,7 +30,7 @@
     window.ChurnApp.setText("result-probability", window.ChurnApp.percent(data.probability));
     window.ChurnApp.setText("result-risk", data.riskLevel);
     window.ChurnApp.setText("result-model-version", data.modelVersion);
-    window.ChurnApp.setText("result-created-at", data.createdAt);
+    window.ChurnApp.setText("result-created-at", window.ChurnApp.dateTime(data.createdAt));
     var resultTone = data.prediction === "CHURN" ? "result-danger" : "result-success";
     result.classList.remove("result-danger", "result-success");
     result.classList.add(resultTone);

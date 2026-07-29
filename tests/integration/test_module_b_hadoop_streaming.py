@@ -11,7 +11,7 @@ from src.module_b.hadoop.postprocess import publish_artifacts
 
 
 REPOSITORY_ROOT = Path(__file__).parents[2]
-FIXTURE = REPOSITORY_ROOT / "tests" / "fixtures" / "telco_small.csv"
+FIXTURE = REPOSITORY_ROOT / "tests" / "fixtures" / "telco_test.csv"
 
 
 def run_module(

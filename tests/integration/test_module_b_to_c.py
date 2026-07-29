@@ -14,7 +14,7 @@ from src.module_b.training.train import train_model
 from src.module_c.run import run_module_c
 
 
-FIXTURE = Path(__file__).parents[1] / "fixtures" / "telco_small.csv"
+FIXTURE = Path(__file__).parents[1] / "fixtures" / "telco_test.csv"
 
 
 class ModuleBToCIntegrationTest(unittest.TestCase):

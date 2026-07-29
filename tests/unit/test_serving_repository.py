@@ -75,24 +75,10 @@ class ServingRepositoryTest(unittest.TestCase):
         repository.search_customers("run-1", {"q": "c.1"})
         self.assertEqual(collection.query["customerID"]["$regex"], r"c\.1")
 
-    def test_web_and_upload_documents_round_trip(self) -> None:
+    def test_web_prediction_document_round_trip(self) -> None:
         prediction = {"requestId": "request-2", "customerID": "c-2", "prediction": "STAY"}
-        upload = {"uploadId": "upload-1", "runId": "run-1", "status": "READY"}
         self.repository.save_web_prediction(prediction)
-        self.repository.save_upload_job(upload)
         self.assertEqual(self.repository.get_web_prediction("request-2"), prediction)
-        self.assertEqual(self.repository.get_upload_job("upload-1"), upload)
-
-    def test_delete_web_predictions_by_upload_only_removes_matching_batch(self) -> None:
-        for request_id, upload_id in (("request-a", "upload-a"), ("request-b", "upload-b")):
-            self.repository.save_web_prediction(
-                {"requestId": request_id, "customerID": request_id, "uploadId": upload_id}
-            )
-
-        self.repository.delete_web_predictions_by_upload("upload-a")
-
-        self.assertIsNone(self.repository.get_web_prediction("request-a"))
-        self.assertIsNotNone(self.repository.get_web_prediction("request-b"))
 
     def test_dashboard_combines_overview_and_report(self) -> None:
         self.repository.upsert_report(

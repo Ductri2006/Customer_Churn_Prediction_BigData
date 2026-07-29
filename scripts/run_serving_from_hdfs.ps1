@@ -5,7 +5,8 @@ param(
     [string]$MongoUri = "mongodb://127.0.0.1:27017",
     [string]$Database = "customer_churn",
     [string]$Distro = "",
-    [int]$Port = 5000
+    [int]$Port = 5000,
+    [switch]$NoWeb
 )
 
 $ErrorActionPreference = "Stop"
@@ -67,6 +68,9 @@ if ($LASTEXITCODE -ne 0) {
 }
 
 Write-Output "SERVING_DATA_READY=$RunId"
+if ($NoWeb) {
+    exit 0
+}
 & (Join-Path $PSScriptRoot "run_web.ps1") `
     -ModelPath $modelArtifact `
     -MongoUri $MongoUri `

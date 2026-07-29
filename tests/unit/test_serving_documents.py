@@ -6,7 +6,6 @@ from src.serving.mongo_repository import (
     clean_customer_document,
     customer_document,
     report_document,
-    upload_job_document,
     web_prediction_document,
 )
 
@@ -60,16 +59,6 @@ class ServingDocumentTest(unittest.TestCase):
     def test_web_prediction_document_does_not_allow_input_id_to_override_key(self) -> None:
         document = web_prediction_document({"_id": "evil", "requestId": "request-1"})
         self.assertEqual(document["_id"], "request-1")
-
-    def test_upload_job_document_requires_upload_id(self) -> None:
-        document = upload_job_document({"uploadId": "upload-1", "status": "READY"})
-        self.assertEqual(document["_id"], "upload-1")
-        with self.assertRaises(ValueError):
-            upload_job_document({"status": "READY"})
-
-    def test_upload_job_document_does_not_allow_input_id_to_override_key(self) -> None:
-        document = upload_job_document({"_id": "evil", "uploadId": "upload-1"})
-        self.assertEqual(document["_id"], "upload-1")
 
 
 if __name__ == "__main__":

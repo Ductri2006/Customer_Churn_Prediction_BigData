@@ -22,7 +22,7 @@
     rows.forEach(function (item) {
       var option = document.createElement("option");
       option.value = String(item.runId || "");
-      option.textContent = String(item.runId || "Run không tên");
+      option.textContent = app.runLabel(item);
       select.appendChild(option);
     });
     select.value = rows.some(function (item) { return String(item.runId) === selected; }) ? selected : String(rows[0].runId || "");

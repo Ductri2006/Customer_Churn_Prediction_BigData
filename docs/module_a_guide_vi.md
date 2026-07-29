@@ -18,7 +18,7 @@ JT-A3 Quality Report -> cleaning_report.json
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts/hadoop/run_module_a.ps1 `
-  -InputCsv tests/fixtures/telco_small.csv `
+  -InputCsv data/WA_Fn-UseC_-Telco-Customer-Churn.csv `
   -RunId demo-a-hadoop `
   -HdfsRoot /customer-churn `
   -Distro Ubuntu

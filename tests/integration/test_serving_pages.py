@@ -15,8 +15,8 @@ class ServingPagesTest(unittest.TestCase):
             config={"TESTING": True},
         ).test_client()
 
-    def test_all_five_pages_render(self) -> None:
-        for path in ("/", "/dashboard", "/prediction", "/search", "/upload"):
+    def test_all_serving_pages_render(self) -> None:
+        for path in ("/", "/dashboard", "/prediction", "/search"):
             with self.subTest(path=path):
                 response = self.client.get(path)
                 self.assertEqual(response.status_code, 200)
@@ -83,15 +83,14 @@ class ServingPagesTest(unittest.TestCase):
         self.assertEqual(response.status_code, 404)
         self.assertEqual(response.get_json()["error"]["code"], "NOT_FOUND")
 
-    def test_app_keeps_dependencies_and_upload_limit_in_extensions(self) -> None:
+    def test_app_keeps_dependencies_in_extensions(self) -> None:
         app = create_app(
             repository=InMemoryRepository(),
             prediction_service=None,
-            config={"TESTING": True, "UPLOAD_MAX_MB": 3},
+            config={"TESTING": True},
         )
         self.assertIsInstance(app.extensions["repository"], InMemoryRepository)
         self.assertIsNone(app.extensions["prediction_service"])
-        self.assertEqual(app.config["MAX_CONTENT_LENGTH"], 3 * 1024 * 1024)
 
 
 if __name__ == "__main__":

@@ -183,41 +183,6 @@ class PredictionService:
         )
         return self._predict_normalized([normalized], source=source)[0]
 
-    def predict_batch(
-        self,
-        payloads: list[Mapping[str, Any]],
-        *,
-        source: str,
-    ) -> list[dict[str, Any] | PredictionValidationError]:
-        """Predict many rows with one sklearn pipeline call.
-
-        Results stay aligned with ``payloads``; invalid rows return their
-        validation error so upload processing can preserve row-level rejects.
-        """
-
-        normalized: list[dict[str, Any] | None] = []
-        results: list[dict[str, Any] | PredictionValidationError | None] = []
-        valid_positions: list[int] = []
-        for position, payload in enumerate(payloads):
-            try:
-                value = validate_prediction_payload(payload)
-            except PredictionValidationError as error:
-                normalized.append(None)
-                results.append(error)
-                continue
-            normalized.append(value)
-            results.append(None)
-            valid_positions.append(position)
-
-        if valid_positions:
-            predictions = self._predict_normalized(
-                [normalized[position] for position in valid_positions if normalized[position] is not None],
-                source=source,
-            )
-            for position, prediction in zip(valid_positions, predictions):
-                results[position] = prediction
-        return [result for result in results if result is not None]
-
     def _predict_normalized(
         self,
         normalized_rows: list[dict[str, Any]],

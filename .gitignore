@@ -9,8 +9,7 @@ venv/
 .vscode/
 .DS_Store
 
-# Generated datasets, models and run outputs
-data/
+# Generated models and run outputs
 artifacts/
 runs/
 hadoop_tmp/
@@ -19,6 +18,7 @@ build/
 hs_err_pid*.log
 replay_pid*.log
 .runtime/
+tmp/
 
 # Local/temporary review files
 .codex-doc-review/

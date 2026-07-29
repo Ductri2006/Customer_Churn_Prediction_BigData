@@ -69,6 +69,15 @@ class PredictionServiceTest(unittest.TestCase):
         self.assertIsInstance(result["requestId"], str)
         self.assertTrue(result["createdAt"].endswith("Z"))
 
+    def test_form_prediction_does_not_require_customer_id(self) -> None:
+        payload = valid_payload()
+        del payload["customerID"]
+
+        result = self.service.predict(payload, source="FORM")
+
+        self.assertTrue(result["customerID"].startswith("anonymous-"))
+        self.assertEqual(self.pipeline.columns, FEATURE_COLUMNS)
+
     def test_invalid_fields_are_reported_together(self) -> None:
         payload = valid_payload()
         payload["tenure"] = "-1"

@@ -37,6 +37,22 @@
     return Number.isFinite(parsed) ? (parsed * 100).toFixed(1) + "%" : "-";
   }
 
+  function dateTime(value) {
+    if (!value) return "-";
+    var date = new Date(value);
+    if (Number.isNaN(date.getTime())) return String(value);
+    return new Intl.DateTimeFormat("vi-VN", {
+      timeZone: "Asia/Ho_Chi_Minh",
+      dateStyle: "short",
+      timeStyle: "medium"
+    }).format(date);
+  }
+
+  function runLabel(item) {
+    var run = item || {};
+    return "Lần chạy: " + String(run.runId || "không tên");
+  }
+
   function setText(elementOrId, value) {
     var element = typeof elementOrId === "string" ? document.getElementById(elementOrId) : elementOrId;
     if (element) element.textContent = value === null || value === undefined ? "" : String(value);
@@ -54,5 +70,5 @@
   }
 
   setupNavigation();
-  window.ChurnApp = { fetchJson: fetchJson, number: number, percent: percent, setText: setText, setupNavigation: setupNavigation };
+  window.ChurnApp = { fetchJson: fetchJson, number: number, percent: percent, dateTime: dateTime, runLabel: runLabel, setText: setText, setupNavigation: setupNavigation };
 })(window, document);

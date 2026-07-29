@@ -19,10 +19,10 @@ wsl.exe -d Ubuntu -- bash scripts/hadoop/ensure_hadoop.sh
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts/run_concept1.ps1 `
-  -InputCsv tests/fixtures/telco_small.csv `
-  -RunId concept1-demo-001 `
-  -TrainingRunId train-demo-001 `
-  -ModelVersion churn-lr-demo-v1 `
+  -InputCsv data/WA_Fn-UseC_-Telco-Customer-Churn.csv `
+  -RunId concept1-final-7043 `
+  -TrainingRunId train-final-7043 `
+  -ModelVersion churn-final-7043-v1 `
   -Distro Ubuntu
 ```
 
@@ -41,8 +41,8 @@ Kiểm tra cuối:
 
 ```bash
 bash scripts/hadoop/verify_concept1.sh \
-  --run-id concept1-demo-001 \
-  --model-version churn-lr-demo-v1
+  --run-id concept1-final-7043 \
+  --model-version churn-final-7043-v1
 ```
 
 ## Dùng output cho web (tùy chọn)

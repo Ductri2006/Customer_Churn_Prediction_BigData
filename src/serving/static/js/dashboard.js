@@ -71,7 +71,7 @@
       if (sequence === requestSequence) activeRequest = null;
     }
   }
-  function fillRuns(items, selected) { while (select.firstChild) select.removeChild(select.firstChild); (Array.isArray(items) ? items : []).forEach(function (item) { var option = document.createElement("option"); option.value = String(item.runId || ""); option.textContent = String(item.runId || "Run không tên"); select.appendChild(option); }); if (select.options.length) select.value = Array.prototype.some.call(select.options, function (option) { return option.value === selected; }) ? selected : select.options[0].value; }
+  function fillRuns(items, selected) { while (select.firstChild) select.removeChild(select.firstChild); (Array.isArray(items) ? items : []).forEach(function (item) { var option = document.createElement("option"); option.value = String(item.runId || ""); option.textContent = app.runLabel(item); select.appendChild(option); }); if (select.options.length) select.value = Array.prototype.some.call(select.options, function (option) { return option.value === selected; }) ? selected : select.options[0].value; }
   async function init() { try { var response = await app.fetchJson("/api/runs"); fillRuns(response.items, new URLSearchParams(window.location.search).get("runId") || ""); await load(select.value); } catch (error) { showError(error.message || "Không thể tải danh sách run."); } }
   if (!app || !select) return;
   select.addEventListener("change", function () { load(select.value); });

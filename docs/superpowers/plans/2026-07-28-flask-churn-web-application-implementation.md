@@ -1093,7 +1093,7 @@ $stamp = Get-Date -Format yyyyMMddHHmmss
 $runId = "web-smoke-$stamp"
 $trainingRunId = "web-train-$stamp"
 powershell -ExecutionPolicy Bypass -File scripts/run_concept1.ps1 `
-  -InputCsv tests\fixtures\telco_small.csv `
+  -InputCsv data\WA_Fn-UseC_-Telco-Customer-Churn.csv `
   -RunId $runId `
   -TrainingRunId $trainingRunId `
   -ModelVersion web-model-v1 `

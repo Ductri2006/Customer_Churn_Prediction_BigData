@@ -19,7 +19,7 @@ from src.module_c.hadoop.postprocess import (
 )
 
 
-FIXTURE = Path(__file__).parents[1] / "fixtures" / "telco_small.csv"
+FIXTURE = Path(__file__).parents[1] / "fixtures" / "telco_test.csv"
 REPOSITORY_ROOT = Path(__file__).parents[2]
 
 
