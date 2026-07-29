@@ -110,8 +110,6 @@ liệu tại `.runtime/mongodb` và giới hạn WiredTiger cache 256 MB.
 Thêm `-NoWeb` nếu chỉ cần fetch và import MongoDB, không mở Flask server.
 
 - [Architecture](docs/architecture.md)
-- [Concept 1 end-to-end diagrams](docs/diagrams/concept1_full/README.md)
-- [Module B/C diagrams của Huy](docs/diagrams/concept1_huy/README.md)
 - [Model contract](docs/contracts/model_contract.md)
 - [Prediction contract](docs/contracts/prediction_contract.md)
 - [Hướng dẫn WSL/Hadoop](docs/hadoop_wsl_setup_vi.md)

@@ -21,5 +21,4 @@ replay_pid*.log
 tmp/
 
 # Local/temporary review files
-.codex-doc-review/
 .worktrees/
