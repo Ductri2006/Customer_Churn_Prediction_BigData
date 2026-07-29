@@ -254,6 +254,18 @@ class PyMongoRepository:
         document = web_prediction_document(row)
         self._web_predictions.replace_one({"_id": document["_id"]}, document, upsert=True)
 
+    def save_web_predictions(self, rows: list[dict[str, Any]]) -> None:
+        from pymongo import ReplaceOne
+
+        operations = []
+        for row in rows:
+            document = web_prediction_document(row)
+            operations.append(
+                ReplaceOne({"_id": document["_id"]}, document, upsert=True)
+            )
+        if operations:
+            self._web_predictions.bulk_write(operations, ordered=False)
+
     def get_web_prediction(self, request_id: str) -> dict[str, Any] | None:
         return self._web_predictions.find_one({"_id": str(request_id)}, {"_id": 0})
 

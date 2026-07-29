@@ -173,8 +173,12 @@ class UploadService:
         }
         try:
             rejected_path = self._write_rejected(upload_id, rejected)
-            for prediction in predictions:
-                self.repository.save_web_prediction(prediction)
+            save_many = getattr(self.repository, "save_web_predictions", None)
+            if callable(save_many):
+                save_many(predictions)
+            else:
+                for prediction in predictions:
+                    self.repository.save_web_prediction(prediction)
             job = {**job_base, "status": status, "completedAt": utc_now_iso()}
             self.repository.save_upload_job(job)
         except Exception as error:
