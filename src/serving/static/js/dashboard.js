@@ -28,6 +28,9 @@
     var report = data.report || {};
     var service = report.serviceStatistics && report.serviceStatistics.statistics || {};
     var riskCounts = overview.riskCounts || {};
+    var isPrediction = overview.churnBasis === "prediction";
+    app.setText("churn-chart-eyebrow", isPrediction ? "CHURN DỰ ĐOÁN" : "CHURN THỰC TẾ");
+    app.setText("churn-chart-title", isPrediction ? "Dự đoán ở lại và rời đi" : "Ở lại và rời đi");
     var churnLabels = ["Ở lại", "Rời đi"];
     createChart("churn-chart", { type: "doughnut", data: { labels: churnLabels, datasets: [{ data: [overview.actualStayed || 0, overview.actualChurned || 0], backgroundColor: ["#9bc5f8", "#dc3545"], borderWidth: 0 }] }, options: chartOptions() });
     ["Contract", "PaymentMethod"].forEach(function (dimension) {

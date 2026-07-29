@@ -23,6 +23,12 @@
       text("upload-total", payload.totalRows); text("upload-success", payload.successRows); text("upload-rejected", payload.rejectedRows); text("upload-model-version", payload.modelVersion || "-");
       if (payload.rejectedUrl) { download.href = payload.rejectedUrl; download.hidden = false; } else { download.hidden = true; download.removeAttribute("href"); }
       app.setText(status, payload.status || "Da hoan tat");
+      if (payload.runId) {
+        app.setText(status, "Đã phân tích xong. Đang mở dashboard của file vừa upload...");
+        window.setTimeout(function () {
+          window.location.href = "/dashboard?runId=" + encodeURIComponent(payload.runId);
+        }, 500);
+      }
     } catch (error) { showError(error); app.setText(status, "Upload that bai."); }
     submit.disabled = false;
   }

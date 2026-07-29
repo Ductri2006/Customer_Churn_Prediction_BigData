@@ -199,6 +199,9 @@ def create_app(
 
     def public_upload_job(job: dict[str, Any]) -> dict[str, Any]:
         result = {key: value for key, value in job.items() if key != "rejectedPath"}
+        if result.get("uploadId"):
+            result["runId"] = result["uploadId"]
+            result["source"] = "UPLOAD"
         if result.get("rejectedRows", 0):
             result["rejectedUrl"] = f"/api/uploads/{result['uploadId']}/rejected.csv"
         return result

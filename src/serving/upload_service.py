@@ -116,6 +116,9 @@ class UploadService:
                     continue
                 prediction = dict(result)
                 prediction["uploadId"] = upload_id
+                prediction["actual"] = str(row.get("Churn", "") or "").strip()
+                for field in ("Contract", "InternetService", "PaymentMethod", "tenure"):
+                    prediction[field] = row.get(field, "")
                 predictions.append(prediction)
         else:
             for row_number, row in enumerate(rows, start=2):
@@ -156,6 +159,9 @@ class UploadService:
                     ) from error
                 prediction = dict(prediction)
                 prediction["uploadId"] = upload_id
+                prediction["actual"] = str(row.get("Churn", "") or "").strip()
+                for field in ("Contract", "InternetService", "PaymentMethod", "tenure"):
+                    prediction[field] = row.get(field, "")
                 predictions.append(prediction)
 
         total = len(rows)

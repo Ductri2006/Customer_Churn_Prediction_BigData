@@ -120,11 +120,19 @@ def _category(
     return canonical
 
 
-def validate_prediction_payload(payload: Mapping[str, Any]) -> dict[str, Any]:
+def validate_prediction_payload(
+    payload: Mapping[str, Any],
+    *,
+    require_customer_id: bool = True,
+) -> dict[str, Any]:
     errors: dict[str, str] = {}
     normalized: dict[str, Any] = {}
 
-    normalized[ID_COLUMN] = _required_text(payload, ID_COLUMN, errors)
+    if require_customer_id:
+        normalized[ID_COLUMN] = _required_text(payload, ID_COLUMN, errors)
+    else:
+        supplied_id = str(payload.get(ID_COLUMN) or "").strip()
+        normalized[ID_COLUMN] = supplied_id or f"anonymous-{uuid4()}"
 
     senior_citizen = _non_negative_integer(payload, "SeniorCitizen", errors)
     if senior_citizen is not None and senior_citizen not in {0, 1}:
@@ -169,7 +177,10 @@ class PredictionService:
         return cls(pipeline, dict(metadata))
 
     def predict(self, payload: Mapping[str, Any], *, source: str) -> dict[str, Any]:
-        normalized = validate_prediction_payload(payload)
+        normalized = validate_prediction_payload(
+            payload,
+            require_customer_id=source != "FORM",
+        )
         return self._predict_normalized([normalized], source=source)[0]
 
     def predict_batch(
