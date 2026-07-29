@@ -1,0 +1,156 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2400" height="1500" viewBox="0 0 2400 1500" role="img" aria-labelledby="title desc">
+  <title id="title">Module D statistics and reporting detailed HDFS flow</title>
+  <desc id="desc">Detailed flow from committed Module C prediction output through parallel D1 D2 D3 jobs, D4 final join, HDFS reports, MongoDB import, and dashboard.</desc>
+  <defs>
+    <style>
+      .title{font:700 36px Arial,sans-serif;fill:#172033}
+      .subtitle{font:400 19px Arial,sans-serif;fill:#526079}
+      .section{font:700 22px Arial,sans-serif;fill:#172033}
+      .node-title{font:700 18px Arial,sans-serif;fill:#172033}
+      .body{font:400 16px Arial,sans-serif;fill:#29364d}
+      .small{font:400 14px Arial,sans-serif;fill:#526079}
+      .mono{font:400 14px Consolas,monospace;fill:#29364d}
+      .box{stroke-width:2}
+      .hdfs{fill:#fff4c2;stroke:#d9a900}
+      .mapreduce{fill:#e9f8ee;stroke:#2e9152}
+      .report{fill:#fff0df;stroke:#cf7425}
+      .external{fill:#f0eaff;stroke:#7857bd}
+      .neutral{fill:#f5f7fa;stroke:#9aa7ba}
+      .reject{fill:#ffeded;stroke:#c74a4a}
+      .arrow{fill:none;stroke:#34445e;stroke-width:3.5;marker-end:url(#arrow)}
+      .dependency{fill:none;stroke:#7857bd;stroke-width:3.5;stroke-dasharray:9 7;marker-end:url(#purple-arrow)}
+      .divider{stroke:#c4ccd8;stroke-width:1.5}
+    </style>
+    <marker id="arrow" markerWidth="13" markerHeight="13" refX="11" refY="5" orient="auto"><path d="M0,0 L0,10 L12,5 z" fill="#34445e"/></marker>
+    <marker id="purple-arrow" markerWidth="13" markerHeight="13" refX="11" refY="5" orient="auto"><path d="M0,0 L0,10 L12,5 z" fill="#7857bd"/></marker>
+  </defs>
+  <rect width="2400" height="1500" fill="#ffffff"/>
+  <text x="70" y="58" class="title">CONCEPT 1 — MODULE D: STATISTICS, REPORTING &amp; SERVING</text>
+  <text x="70" y="94" class="subtitle">HDFS PREDICTION → D1/D2/D3 song song → D4 completeness join → HDFS REPORT → MongoDB → Dashboard</text>
+
+  <rect x="70" y="145" width="430" height="400" rx="16" class="box hdfs"/>
+  <text x="95" y="186" class="section">HDFS PREDICTION INPUT</text>
+  <text x="95" y="224" class="mono">/module-c/&lt;runId&gt;/</text>
+  <text x="120" y="259" class="mono">details/prediction_detail.csv</text>
+  <text x="120" y="291" class="mono">summary/prediction_summary.json</text>
+  <text x="120" y="323" class="mono">summary/*_counts.json</text>
+  <text x="120" y="355" class="mono">manifest.json + _SUCCESS</text>
+  <line x1="95" y1="380" x2="475" y2="380" class="divider"/>
+  <text x="95" y="415" class="body">runId • modelVersion • probability</text>
+  <text x="95" y="447" class="body">prediction • riskLevel • actual?</text>
+  <text x="95" y="479" class="body">Contract • InternetService</text>
+  <text x="95" y="511" class="body">PaymentMethod • tenure</text>
+
+  <rect x="565" y="125" width="1770" height="440" rx="16" class="box mapreduce"/>
+  <text x="590" y="166" class="section">PARALLEL FAN-OUT — D1, D2, D3 START ONLY AFTER MODULE C _SUCCESS</text>
+
+  <rect x="590" y="205" width="535" height="315" rx="12" class="box neutral"/>
+  <text x="615" y="242" class="node-title">JT-D1 — EVALUATION</text>
+  <text x="615" y="278" class="body">Map: emit TP / FP / TN / FN</text>
+  <text x="615" y="310" class="body">Combiner: local sum</text>
+  <text x="615" y="342" class="body">Partition: CONFUSION → R0</text>
+  <text x="615" y="374" class="body">Reduce: accuracy, precision, recall, F1</text>
+  <text x="615" y="414" class="body">Nếu actual trống → evaluationStatus = N/A</text>
+  <text x="615" y="454" class="mono">stage/d1/evaluation.json</text>
+  <text x="615" y="486" class="small">manifest + _SUCCESS</text>
+
+  <rect x="1170" y="205" width="535" height="315" rx="12" class="box neutral"/>
+  <text x="1195" y="242" class="node-title">JT-D2 — SERVICE STATISTICS</text>
+  <text x="1195" y="278" class="body">Map: TOTAL / CHURN by dimension</text>
+  <text x="1195" y="310" class="body">Combiner: local sum</text>
+  <text x="1195" y="342" class="body">Partition: Contract / Internet / Payment</text>
+  <text x="1195" y="374" class="body">Reduce: total, churn, churnRate/category</text>
+  <text x="1195" y="414" class="body">Preserve runId + modelVersion</text>
+  <text x="1195" y="454" class="mono">stage/d2/service_statistics.json</text>
+  <text x="1195" y="486" class="small">manifest + _SUCCESS</text>
+
+  <rect x="1750" y="205" width="560" height="315" rx="12" class="box neutral"/>
+  <text x="1775" y="242" class="node-title">JT-D3 — SEGMENT STATISTICS</text>
+  <text x="1775" y="278" class="body">Map: tenure buckets + risk levels</text>
+  <text x="1775" y="310" class="body">Combiner: local sum</text>
+  <text x="1775" y="342" class="body">Partition: TENURE → R0; RISK → R1</text>
+  <text x="1775" y="374" class="body">Reduce: total, churn, churnRate/segment</text>
+  <text x="1775" y="414" class="body">Buckets: 0–12, 13–24, 25–48, 49+</text>
+  <text x="1775" y="454" class="mono">stage/d3/segment_statistics.json</text>
+  <text x="1775" y="486" class="small">manifest + _SUCCESS</text>
+
+  <path d="M500 345 H535 V345 H565" class="arrow"/>
+  <path d="M535 345 V190 H857 V205" class="arrow"/>
+  <path d="M535 345 V190 H1437 V205" class="arrow"/>
+  <path d="M535 345 V190 H2030 V205" class="arrow"/>
+
+  <rect x="70" y="650" width="580" height="420" rx="16" class="box hdfs"/>
+  <text x="95" y="691" class="section">HDFS D1–D3 STAGE OUTPUT</text>
+  <text x="95" y="729" class="mono">/module-d/&lt;runId&gt;/stage/</text>
+  <text x="120" y="766" class="mono">d1/evaluation.json</text>
+  <text x="120" y="798" class="mono">d1/manifest.json + _SUCCESS</text>
+  <text x="120" y="838" class="mono">d2/service_statistics.json</text>
+  <text x="120" y="870" class="mono">d2/manifest.json + _SUCCESS</text>
+  <text x="120" y="910" class="mono">d3/segment_statistics.json</text>
+  <text x="120" y="942" class="mono">d3/manifest.json + _SUCCESS</text>
+  <line x1="95" y1="968" x2="625" y2="968" class="divider"/>
+  <text x="95" y="1003" class="body">Ba nhánh độc lập, cùng runId/modelVersion.</text>
+  <text x="95" y="1035" class="small">D4 không đọc output nhánh chưa commit.</text>
+
+  <rect x="735" y="650" width="740" height="420" rx="16" class="box mapreduce"/>
+  <text x="760" y="691" class="section">JT-D4 — FINAL REPORT &amp; COMPLETENESS JOIN</text>
+  <rect x="760" y="730" width="320" height="260" rx="11" class="box neutral"/>
+  <text x="782" y="765" class="node-title">Map + Partition</text>
+  <text x="782" y="802" class="body">Read D1/D2/D3 manifests</text>
+  <text x="782" y="834" class="body">Normalize record type</text>
+  <text x="782" y="866" class="body">Emit RUN | runId</text>
+  <text x="782" y="898" class="body">Shuffle by runId</text>
+  <text x="782" y="938" class="small">Không join chéo runs/models</text>
+  <rect x="1120" y="730" width="330" height="260" rx="11" class="box neutral"/>
+  <text x="1142" y="765" class="node-title">Reduce + Commit</text>
+  <text x="1142" y="802" class="body">Check đủ D1, D2, D3</text>
+  <text x="1142" y="834" class="body">Check runId/modelVersion</text>
+  <text x="1142" y="866" class="body">Join final reports</text>
+  <text x="1142" y="898" class="body">Write report manifest</text>
+  <text x="1142" y="930" class="body">Atomic rename + _SUCCESS</text>
+  <text x="1142" y="966" class="small">Thiếu/sai → fail, không publish</text>
+  <path d="M1080 860 H1120" class="arrow"/>
+  <path d="M650 860 H735" class="arrow"/>
+  <path d="M857 520 V600 H360 V650" class="dependency"/>
+  <path d="M1437 520 V600 H360" class="dependency"/>
+  <path d="M2030 520 V600 H360" class="dependency"/>
+
+  <rect x="1545" y="650" width="790" height="420" rx="16" class="box hdfs"/>
+  <text x="1570" y="691" class="section">HDFS FINAL REPORT — BATCH SOURCE OF TRUTH</text>
+  <text x="1570" y="729" class="mono">/module-d/&lt;runId&gt;/final/</text>
+  <text x="1595" y="766" class="mono">evaluation_report.json</text>
+  <text x="1595" y="798" class="mono">service_statistics_report.json</text>
+  <text x="1595" y="830" class="mono">segment_statistics_report.json</text>
+  <text x="1595" y="862" class="mono">statistics_report.json</text>
+  <text x="1595" y="894" class="mono">report_manifest.json</text>
+  <text x="1595" y="926" class="mono">_SUCCESS</text>
+  <line x1="1570" y1="952" x2="2310" y2="952" class="divider"/>
+  <text x="1570" y="987" class="body">Lineage: dataRunId → trainingRunId → predictionRunId</text>
+  <text x="1570" y="1019" class="body">Gắn modelVersion và processedAt trong manifest.</text>
+  <text x="1570" y="1050" class="small">MongoDB importer chỉ được chạy sau final/_SUCCESS.</text>
+  <path d="M1475 860 H1545" class="arrow"/>
+
+  <rect x="70" y="1165" width="580" height="220" rx="16" class="box report"/>
+  <text x="95" y="1206" class="section">MONGODB IMPORT</text>
+  <text x="95" y="1245" class="body">prediction_details</text>
+  <text x="95" y="1277" class="body">evaluation_reports</text>
+  <text x="95" y="1309" class="body">job_runs + modelVersion</text>
+  <text x="95" y="1349" class="small">Idempotent upsert by runId; HDFS vẫn giữ bản chuẩn.</text>
+
+  <rect x="735" y="1165" width="740" height="220" rx="16" class="box external"/>
+  <text x="760" y="1206" class="section">DASHBOARD / KPI / EXPORT</text>
+  <text x="760" y="1245" class="body">Overall metrics • churn distribution • service/segment charts</text>
+  <text x="760" y="1277" class="body">High-risk customers • run history • selected modelVersion</text>
+  <text x="760" y="1309" class="body">CSV / Excel / PDF exports</text>
+  <text x="760" y="1349" class="small">UI đọc MongoDB; không quét HDFS trực tiếp cho từng request.</text>
+
+  <rect x="1545" y="1165" width="790" height="220" rx="16" class="box neutral"/>
+  <text x="1570" y="1206" class="section">PUBLISH RULE</text>
+  <text x="1570" y="1245" class="body">D1/D2/D3 có thể retry độc lập trong staging.</text>
+  <text x="1570" y="1277" class="body">D4 chỉ publish khi đủ ba manifest và identity khớp.</text>
+  <text x="1570" y="1309" class="body">MongoDB import lỗi có thể retry mà không chạy lại MapReduce.</text>
+  <text x="1570" y="1349" class="small">Không nối D4 thẳng tới MongoDB; luôn qua HDFS FINAL REPORT.</text>
+
+  <path d="M1940 1070 V1125 H360 V1165" class="arrow"/>
+  <path d="M650 1275 H735" class="arrow"/>
+</svg>

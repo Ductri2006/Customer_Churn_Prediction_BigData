@@ -16,6 +16,7 @@ from src.common.constants import (
     REJECTED_COLUMNS,
 )
 from src.common.contracts import require_columns
+from src.common.exceptions import ContractError
 from src.common.io_utils import validate_identifier, write_csv_atomic, write_json_atomic
 from src.common.model_artifact import load_model_artifact
 from src.common.time_utils import utc_now_iso
@@ -70,7 +71,7 @@ def run_c1(
                 )
                 prepared_rows.append(prepared)
                 prepared_features.append(features)
-            except (TypeError, ValueError) as exc:
+            except (ContractError, TypeError, ValueError) as exc:
                 rejected.append(
                     rejected_record(
                         row,

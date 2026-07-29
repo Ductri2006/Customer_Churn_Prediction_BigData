@@ -1,0 +1,142 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1900" height="1050" viewBox="0 0 1900 1050" role="img" aria-labelledby="title desc">
+  <title id="title">JT-C1 - Batch Scoring</title>
+  <desc id="desc">Detailed Concept 1 JT-C1 flow with clear left-to-right map stages, downward reducer branches, and output commit.</desc>
+  <defs>
+    <style>
+      .title{font:700 34px Arial,sans-serif;fill:#172033}
+      .subtitle{font:400 18px Arial,sans-serif;fill:#526079}
+      .section{font:700 20px Arial,sans-serif;fill:#172033}
+      .node-title{font:700 18px Arial,sans-serif;fill:#172033}
+      .body{font:400 15px Arial,sans-serif;fill:#29364d}
+      .mono{font:400 14px Consolas,monospace;fill:#29364d}
+      .box{stroke-width:2}
+      .yellow{fill:#fff4c2;stroke:#d9a900}
+      .purple{fill:#f0eaff;stroke:#7857bd}
+      .green{fill:#e9f8ee;stroke:#2e9152}
+      .red{fill:#f8cecc;stroke:#b85450}
+      .gray{fill:#f5f7fa;stroke:#9aa7ba}
+      .cyan{fill:#e7f7fb;stroke:#23869c}
+      .arrow{fill:none;stroke:#526079;stroke-width:3;marker-end:url(#arrow)}
+      .purple-arrow{fill:none;stroke:#7857bd;stroke-width:3;stroke-dasharray:8 6;marker-end:url(#purple)}
+      .branch{fill:none;stroke:#526079;stroke-width:3}
+    </style>
+    <marker id="arrow" markerWidth="12" markerHeight="12" refX="10" refY="4" orient="auto"><path d="M0,0 L0,8 L10,4 z" fill="#526079"/></marker>
+    <marker id="purple" markerWidth="12" markerHeight="12" refX="10" refY="4" orient="auto"><path d="M0,0 L0,8 L10,4 z" fill="#7857bd"/></marker>
+  </defs>
+
+  <rect width="1900" height="1050" fill="#ffffff"/>
+  <text x="50" y="52" class="title">CONCEPT 1 — MODULE C — JT-C1: BATCH SCORING</text>
+  <text x="50" y="86" class="subtitle">Preflight → Map setup → Validate → Score → Emit → Combiner → Shuffle → Reducers → Commit</text>
+
+  <rect x="50" y="125" width="300" height="155" rx="12" class="box yellow"/>
+  <text x="72" y="160" class="node-title">HDFS BATCH INPUT</text>
+  <text x="72" y="193" class="mono">/module-a/test/test.csv</text>
+  <text x="72" y="224" class="body">customerID + 19 features</text>
+  <text x="72" y="253" class="body">Churn optional</text>
+
+  <rect x="400" y="125" width="300" height="155" rx="12" class="box purple"/>
+  <text x="422" y="160" class="node-title">MODEL ARTIFACT</text>
+  <text x="422" y="193" class="mono">churn_pipeline.joblib</text>
+  <text x="422" y="224" class="body">schema • modelVersion</text>
+  <text x="422" y="253" class="body">pipeline + threshold</text>
+
+  <rect x="750" y="125" width="455" height="155" rx="12" class="box gray"/>
+  <text x="772" y="160" class="node-title">PREFLIGHT GATE — fail-fast</text>
+  <text x="772" y="193" class="body">Validate runId + output destination</text>
+  <text x="772" y="224" class="body">Validate artifact type/version/schema</text>
+  <text x="772" y="253" class="body">Validate required CSV header</text>
+
+  <rect x="1255" y="125" width="300" height="155" rx="12" class="box green"/>
+  <text x="1277" y="160" class="node-title">DRIVER — create splits</text>
+  <text x="1277" y="193" class="body">Map M1…Mn theo HDFS splits</text>
+  <text x="1277" y="224" class="body">Model load trong setup()</text>
+  <text x="1277" y="253" class="body">Khởi tạo counters</text>
+
+  <rect x="1605" y="125" width="245" height="155" rx="12" class="box gray"/>
+  <text x="1627" y="160" class="node-title">COUNTERS</text>
+  <text x="1627" y="193" class="body">inputRows</text>
+  <text x="1627" y="224" class="body">scoredRows</text>
+  <text x="1627" y="253" class="body">rejectedRows</text>
+
+  <path d="M200 280 V300 H900 V280" class="arrow"/>
+  <path d="M550 280 V315 H1030 V280" class="purple-arrow"/>
+  <path d="M1205 202 H1255" class="arrow"/>
+  <path d="M1555 202 H1605" class="arrow"/>
+
+  <rect x="50" y="335" width="1800" height="245" rx="14" class="box green"/>
+  <text x="75" y="370" class="section">WORKER PLANE — TaskTracker / NodeManager containers</text>
+
+  <rect x="75" y="405" width="230" height="125" rx="10" class="box gray"/>
+  <text x="95" y="440" class="node-title">Map setup()</text>
+  <text x="95" y="474" class="body">Load artifact 1 lần</text>
+  <text x="95" y="503" class="body">mỗi container</text>
+
+  <rect x="355" y="405" width="240" height="125" rx="10" class="box gray"/>
+  <text x="375" y="440" class="node-title">Map validate</text>
+  <text x="375" y="474" class="body">Numeric finite / blank</text>
+  <text x="375" y="503" class="body">Unknown category hợp lệ</text>
+
+  <rect x="645" y="405" width="240" height="125" rx="10" class="box gray"/>
+  <text x="665" y="440" class="node-title">Map score</text>
+  <text x="665" y="474" class="body">predict_proba</text>
+  <text x="665" y="503" class="body">Attach traceability</text>
+
+  <rect x="935" y="405" width="250" height="125" rx="10" class="box gray"/>
+  <text x="955" y="440" class="node-title">Emit key/value</text>
+  <text x="955" y="474" class="body">SCORED | customerID</text>
+  <text x="955" y="503" class="body">REJECTED | reason</text>
+
+  <rect x="1235" y="405" width="245" height="125" rx="10" class="box gray"/>
+  <text x="1255" y="440" class="node-title">Combiner optional</text>
+  <text x="1255" y="474" class="body">Cộng reject counters</text>
+  <text x="1255" y="503" class="body">Không gộp detail</text>
+
+  <rect x="1530" y="405" width="270" height="125" rx="10" class="box gray"/>
+  <text x="1550" y="440" class="node-title">Partition / Shuffle</text>
+  <text x="1550" y="474" class="body">SCORED theo customerID</text>
+  <text x="1550" y="503" class="body">REJECTED theo reason</text>
+
+  <path d="M1405 280 V325 H190 V405" class="arrow"/>
+  <path d="M305 467 H355" class="arrow"/>
+  <path d="M595 467 H645" class="arrow"/>
+  <path d="M885 467 H935" class="arrow"/>
+  <path d="M1185 467 H1235" class="arrow"/>
+  <path d="M1480 467 H1530" class="arrow"/>
+
+  <rect x="180" y="665" width="350" height="135" rx="12" class="box green"/>
+  <text x="205" y="702" class="node-title">R0 — SCORED</text>
+  <text x="205" y="738" class="body">Dedupe customerID</text>
+  <text x="205" y="768" class="body">Pass-through detail</text>
+
+  <rect x="610" y="665" width="350" height="135" rx="12" class="box red"/>
+  <text x="635" y="702" class="node-title">R1 — REJECTED</text>
+  <text x="635" y="738" class="body">errorReason + rawRecord</text>
+  <text x="635" y="768" class="body">Duplicate rows đi vào đây</text>
+
+  <rect x="1040" y="665" width="350" height="135" rx="12" class="box green"/>
+  <text x="1065" y="702" class="node-title">R2 — COUNTERS</text>
+  <text x="1065" y="738" class="body">reason → count</text>
+  <text x="1065" y="768" class="body">input = scored + rejected</text>
+
+  <rect x="1470" y="665" width="330" height="135" rx="12" class="box yellow"/>
+  <text x="1495" y="702" class="node-title">OUTPUT COMMITTER</text>
+  <text x="1495" y="738" class="body">Atomic output</text>
+  <text x="1495" y="768" class="body">manifest + _SUCCESS</text>
+
+  <path d="M1665 530 V625" class="branch"/>
+  <path d="M355 625 H1665" class="branch"/>
+  <path d="M355 625 V665" class="arrow"/>
+  <path d="M785 625 V665" class="arrow"/>
+  <path d="M1215 625 V665" class="arrow"/>
+
+  <path d="M530 732 H570 V840 H1430 V732 H1470" class="arrow"/>
+  <path d="M960 732 H1000 V840 H1430" class="branch"/>
+  <path d="M1390 732 H1430" class="branch"/>
+
+  <rect x="50" y="885" width="1800" height="100" rx="12" class="box cyan"/>
+  <text x="75" y="922" class="node-title">HDFS OUTPUT — /module-c/stage/scored/</text>
+  <text x="75" y="958" class="body">scored_detail.csv • prediction_rejected.csv • manifest.json {inputRows, scoredRows, rejectedRows, modelVersion, threshold} • _SUCCESS</text>
+  <path d="M1635 800 V885" class="arrow"/>
+
+  <text x="50" y="1025" class="subtitle">Row lỗi → rejected và job tiếp tục; artifact hoặc header sai → fail-fast trước khi bulk scoring.</text>
+</svg>

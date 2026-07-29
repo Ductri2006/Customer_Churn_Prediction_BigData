@@ -1,5 +1,5 @@
 flowchart LR
-  subgraph B["MODULE B — Model Training (không dùng MapReduce)"]
+  subgraph B["MODULE B — Model Training (Hadoop Streaming)"]
     TRAIN[("HDFS /module-a/train/train.csv")] --> B1["B1 Feature Preparation<br/>impute numeric + one-hot category"]
     B1 --> B2["B2 Logistic Regression<br/>fit TRAIN only"]
     B2 --> B3["B3 Evaluation & Threshold<br/>accuracy, precision, recall, F1"]

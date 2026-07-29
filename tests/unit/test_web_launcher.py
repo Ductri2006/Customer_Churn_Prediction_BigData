@@ -1,4 +1,5 @@
 from pathlib import Path
+import shutil
 import subprocess
 import unittest
 
@@ -9,9 +10,14 @@ LAUNCHER = REPO_ROOT / "scripts" / "run_web.ps1"
 
 class WebLauncherTests(unittest.TestCase):
     def _run_launcher(self, *arguments: str) -> subprocess.CompletedProcess[str]:
+        powershell = (
+            shutil.which("powershell")
+            or shutil.which("pwsh")
+            or r"C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe"
+        )
         return subprocess.run(
             [
-                "powershell",
+                powershell,
                 "-NoProfile",
                 "-ExecutionPolicy",
                 "Bypass",

@@ -14,23 +14,19 @@ JT-A3 Quality Report -> cleaning_report.json
 - **A2** dùng `SHA256(customerID) % 100`. Bucket nhỏ hơn 20 vào TEST, còn lại vào TRAIN. Vì hash không phụ thuộc thứ tự input nên chạy lại vẫn có cùng kết quả.
 - **A3** kiểm tra các đẳng thức: `inputRows = validRows + invalidRows`, `validRows = trainRows + testRows`, và không có ID trùng giữa TRAIN/TEST.
 
-## 2. Chạy local để học
+## 2. Chạy trên Hadoop/HDFS
 
 ```powershell
-python -m src.module_a.run `
-  --input tests/fixtures/telco_small.csv `
-  --output-root artifacts/runs `
-  --run-id demo-a
+powershell -ExecutionPolicy Bypass -File scripts/hadoop/run_module_a.ps1 `
+  -InputCsv tests/fixtures/telco_small.csv `
+  -RunId demo-a-hadoop `
+  -HdfsRoot /customer-churn `
+  -Distro Ubuntu
 ```
 
-Sau khi chạy, đọc:
-
-```text
-artifacts/runs/demo-a/module-a/valid/valid.csv
-artifacts/runs/demo-a/module-a/train/train.csv
-artifacts/runs/demo-a/module-a/test/test.csv
-artifacts/runs/demo-a/module-a/quality/cleaning_report.json
-```
+Output được commit tại `/customer-churn/runs/demo-a-hadoop/module-a`. Các
+mapper/reducer thực thi trong YARN containers; không có bản chạy local cho
+pipeline.
 
 ## 3. Mapper/Combiner/Partitioner/Reducer
 
@@ -46,14 +42,6 @@ CSV row
 
 Dòng lỗi phát ra hai record: `REJECTED` để lưu lại dữ liệu gốc và `ERROR_COUNTER` để đếm nguyên nhân. Nhờ vậy một dòng xấu không làm hỏng cả batch.
 
-## 4. Chạy Hadoop Streaming
-
-```powershell
-powershell -ExecutionPolicy Bypass -File scripts/hadoop/run_module_a.ps1 `
-  -InputCsv tests/fixtures/telco_small.csv `
-  -RunId demo-a-hadoop `
-  -HdfsRoot /customer-churn
-```
-
-Script tự kiểm tra Java, SSH, HDFS/YARN và Streaming JAR. Nó không format NameNode và không ghi đè `runId` đã tồn tại.
+Script tự kiểm tra Java, SSH, HDFS/YARN và Streaming JAR. Nó không format
+NameNode và không ghi đè `runId` đã tồn tại.
 

@@ -1,95 +1,54 @@
 # Hadoop trên WSL Ubuntu
 
-## Kiểm tra môi trường
+Pipeline Concept 1 chạy Hadoop-only. WSL cung cấp Hadoop 3.3.6, Java 11,
+Python environment cho task và SSH localhost; không dùng `file:///` hoặc
+đường chạy local để xử lý dữ liệu.
+
+## Khởi tạo và kiểm tra
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File scripts/hadoop/ensure_hadoop.ps1 -CheckOnly
+wsl.exe -d Ubuntu -- bash scripts/hadoop/configure_single_node.sh --initialize-if-empty
+wsl.exe -d Ubuntu -- bash scripts/hadoop/bootstrap_hadoop_python.sh
+wsl.exe -d Ubuntu -- bash scripts/hadoop/ensure_hadoop.sh
 ```
 
-Script dùng Hadoop 3.3.6, Java 11 và SSH localhost. Nếu daemon chưa chạy, lệnh chạy job sẽ tự khởi động NameNode, DataNode, ResourceManager và NodeManager.
+`configure_single_node.sh` chỉ format namespace mới khi truyền
+`--initialize-if-empty`. Các lần chạy sau không format lại NameNode.
 
-Trong môi trường single-node, HDFS đôi khi giữ safe mode dù DataNode đang sống. Helper chỉ tự `leave safe mode` khi `LiveDataNodes >= 1` và `Missing blocks = 0`; helper không bao giờ format NameNode.
-
-## Đường dẫn Windows và WSL
-
-PowerShell wrapper tự đổi đường dẫn bằng `wslpath`. CSV được copy vào thư mục tạm ASCII trước khi `hdfs dfs -put`, tránh lỗi Java khi đường dẫn Windows có dấu tiếng Việt.
-
-## MongoDB Compass và web dashboard
-
-MongoDB Compass kết nối tới `mongodb://localhost:27017`. Chọn đúng workflow theo mode đã chạy; output Hadoop không tự xuất hiện tại các đường dẫn của Local mode.
-
-### Sau khi chạy Local mode
-
-Local mode tạo sẵn các file serving và model trên Windows:
-
-```powershell
-.\.venv\Scripts\python.exe -m src.serving.import_reports `
-  --cleaned-customers artifacts\concept1\runs\demo-local-001\module-a\valid\valid.csv `
-  --prediction-detail artifacts\concept1\runs\demo-local-001\module-c\details\prediction_detail.csv `
-  --final-report artifacts\concept1\runs\demo-local-001\module-d\reports\final_report.json `
-  --mongo-uri mongodb://localhost:27017 `
-  --database customer_churn
-```
-
-Mở Compass tại `mongodb://localhost:27017`, chọn database `customer_churn`, rồi chạy launcher:
-
-```powershell
-powershell -ExecutionPolicy Bypass -File scripts/run_web.ps1 `
-  -ModelPath artifacts\concept1\models\train-demo-001\churn_pipeline.joblib
-```
-
-Mở `http://127.0.0.1:5000`.
-
-### Sau khi chạy Hadoop mode
-
-Chạy Concept 1 Hadoop với một `RunId` cụ thể, ví dụ `demo-hadoop-001`:
+## Chạy Concept 1
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts/run_concept1.ps1 `
-  -InputCsv ..\WA_Fn-UseC_-Telco-Customer-Churn.csv `
-  -RunId demo-hadoop-001 `
-  -TrainingRunId train-hadoop-001 `
-  -ModelVersion churn-lr-hadoop-v1 `
-  -Mode Hadoop
+  -InputCsv tests/fixtures/telco_small.csv `
+  -RunId concept1-demo-001 `
+  -TrainingRunId train-demo-001 `
+  -ModelVersion churn-lr-demo-v1 `
+  -Distro Ubuntu
 ```
 
-Module A/C/D được publish lên HDFS. Trước khi import MongoDB, fetch Module A cleaned CSV (`valid.csv`), Module C `prediction_detail.csv` và Module D `final_report.json` về local. Model đã được train trên Windows tại `artifacts\concept1\hadoop-work\<RunId>\model\churn_pipeline.joblib`; copy model vào cùng thư mục web-input trước khi launcher:
+Wrapper tự đổi đường dẫn Windows sang `/mnt/<drive>/...`, upload input vào
+HDFS và gọi các job A1–A3, B, C1–C3, D1–D4. Kết quả chỉ được publish sau
+`_SUCCESS` và atomic rename:
 
-```powershell
-$hadoopRunId = "demo-hadoop-001"
-$hadoopLocalRoot = "artifacts\concept1\hadoop-work\$hadoopRunId\web-input"
-powershell -ExecutionPolicy Bypass -File scripts/hadoop/fetch_hdfs_path.ps1 `
-  -HdfsPath "/customer-churn/runs/$hadoopRunId/module-a/valid/valid.csv" `
-  -LocalPath "$hadoopLocalRoot\cleaned\valid.csv"
-powershell -ExecutionPolicy Bypass -File scripts/hadoop/fetch_hdfs_path.ps1 `
-  -HdfsPath "/customer-churn/runs/$hadoopRunId/module-c/details/prediction_detail.csv" `
-  -LocalPath "$hadoopLocalRoot\prediction_detail.csv"
-powershell -ExecutionPolicy Bypass -File scripts/hadoop/fetch_hdfs_path.ps1 `
-  -HdfsPath "/customer-churn/runs/$hadoopRunId/module-d/reports/final_report.json" `
-  -LocalPath "$hadoopLocalRoot\final_report.json"
-New-Item -ItemType Directory -Force "$hadoopLocalRoot\model" | Out-Null
-Copy-Item "artifacts\concept1\hadoop-work\$hadoopRunId\model\churn_pipeline.joblib" `
-  "$hadoopLocalRoot\model\churn_pipeline.joblib"
+```text
+/customer-churn/runs/<RunId>/module-a
+/customer-churn/runs/<RunId>/module-c
+/customer-churn/runs/<RunId>/module-d
+/customer-churn/models/<ModelVersion>
 ```
 
-Chỉ sau khi ba file và model đã có trên local mới chạy importer:
+Kiểm tra cuối:
 
-```powershell
-.\.venv\Scripts\python.exe -m src.serving.import_reports `
-  --cleaned-customers artifacts\concept1\hadoop-work\demo-hadoop-001\web-input\cleaned\valid.csv `
-  --prediction-detail artifacts\concept1\hadoop-work\demo-hadoop-001\web-input\prediction_detail.csv `
-  --final-report artifacts\concept1\hadoop-work\demo-hadoop-001\web-input\final_report.json `
-  --mongo-uri mongodb://localhost:27017 `
-  --database customer_churn
+```bash
+bash scripts/hadoop/verify_concept1.sh \
+  --run-id concept1-demo-001 \
+  --model-version churn-lr-demo-v1
 ```
 
-Mở Compass tại `mongodb://localhost:27017`, chọn database `customer_churn`, rồi chạy launcher với model local đã copy:
+## Dùng output cho web (tùy chọn)
 
-```powershell
-powershell -ExecutionPolicy Bypass -File scripts/run_web.ps1 `
-  -ModelPath artifacts\concept1\hadoop-work\demo-hadoop-001\web-input\model\churn_pipeline.joblib
-```
-
-Mở `http://127.0.0.1:5000`. Import dùng upsert nên chạy lại cùng `runId` không tạo bản ghi trùng.
-
-HDFS vẫn là batch source-of-truth. MongoDB phục vụ cleaned profiles, reports và lịch sử prediction từ web; model `.joblib` luôn nằm ngoài MongoDB. Xem thêm [Beginner workflow](../README.md#beginner-workflow-concept-1---mongodb---web-dashboard).
+HDFS là source-of-truth. Nếu cần MongoDB/web, dùng
+`scripts/hadoop/fetch_hdfs_path.ps1` để fetch `valid.csv`,
+`prediction_detail.csv`, `final_report.json` và model từ HDFS rồi chạy
+`scripts/run_web.ps1`. Việc fetch này chỉ phục vụ serving, không thay thế các
+job MapReduce.

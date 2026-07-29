@@ -1,21 +1,17 @@
 param(
-    [string]$Distro = "Ubuntu-22.04",
+    [string]$Distro = "",
     [switch]$CheckOnly
 )
 
 $ErrorActionPreference = "Stop"
+. (Join-Path $PSScriptRoot "wsl_common.ps1")
+$resolvedDistro = Resolve-WslDistroName $Distro
 $scriptPath = (Resolve-Path (Join-Path $PSScriptRoot "ensure_hadoop.sh")).Path
-$wslScriptPath = (& wsl.exe -d $Distro -- wslpath -a $scriptPath).Trim()
-if ($LASTEXITCODE -ne 0 -or -not $wslScriptPath) {
-    throw "Không đổi được đường dẫn Windows sang WSL: $scriptPath"
-}
+$wslScriptPath = ConvertTo-WslPath $scriptPath $resolvedDistro
 
-$arguments = @("-d", $Distro, "--", "bash", $wslScriptPath)
+$arguments = @()
 if ($CheckOnly) {
     $arguments += "--check-only"
 }
 
-& wsl.exe @arguments
-if ($LASTEXITCODE -ne 0) {
-    throw "Kiểm tra/khởi động Hadoop thất bại với exit code $LASTEXITCODE"
-}
+Invoke-WslBashScript $resolvedDistro $wslScriptPath $arguments

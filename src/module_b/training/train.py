@@ -3,6 +3,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import platform
 import sys
 from pathlib import Path
@@ -152,6 +153,7 @@ def train_model(
     metadata: dict[str, Any] = {
         "artifactType": ARTIFACT_TYPE,
         "artifactFormatVersion": ARTIFACT_FORMAT_VERSION,
+        "executionMode": os.environ.get("EXECUTION_MODE", "LOCAL"),
         "modelVersion": resolved_model_version,
         "threshold": threshold,
         "thresholdReason": threshold_reason,
@@ -179,6 +181,7 @@ def train_model(
     save_model_artifact(output_dir / "churn_pipeline.joblib", pipeline, metadata)
     write_json_atomic(output_dir / "model_manifest.json", metadata)
     write_json_atomic(output_dir / "metrics.json", metrics)
+    (output_dir / "_SUCCESS").touch()
     return metadata
 
 
