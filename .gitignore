@@ -18,6 +18,7 @@ build/
 *.joblib
 hs_err_pid*.log
 replay_pid*.log
+.runtime/
 
 # Local/temporary review files
 .codex-doc-review/

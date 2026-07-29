@@ -91,6 +91,22 @@ HDFS vẫn là source-of-truth. Nếu cần chạy web/MongoDB, chỉ fetch các
 `scripts/run_web.ps1` với bản model đã fetch; bước này không thay đổi pipeline
 MapReduce.
 
+Có thể thực hiện toàn bộ bước serving bằng một lệnh:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/run_serving_from_hdfs.ps1 `
+  -RunId concept1-demo-001 `
+  -ModelVersion churn-lr-demo-v1 `
+  -MongoUri mongodb://127.0.0.1:27017 `
+  -Database customer_churn `
+  -Distro Ubuntu
+```
+
+Script kiểm tra/khởi động MongoDB, fetch output đã commit từ HDFS, upsert vào
+MongoDB và mở web tại `http://127.0.0.1:5000`. Nếu Windows service không thể
+khởi động do thiếu quyền Administrator, script chạy user-mode `mongod` với dữ
+liệu tại `.runtime/mongodb` và giới hạn WiredTiger cache 256 MB.
+
 - [Architecture](docs/architecture.md)
 - [Concept 1 end-to-end diagrams](docs/diagrams/concept1_full/README.md)
 - [Module B/C diagrams của Huy](docs/diagrams/concept1_huy/README.md)
