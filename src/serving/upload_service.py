@@ -85,45 +85,78 @@ class UploadService:
         rejected: list[dict[str, Any]] = []
         predictions: list[dict[str, Any]] = []
         reasons: Counter[str] = Counter()
-        for row_number, row in enumerate(rows, start=2):
+        batch_predict = getattr(self.prediction_service, "predict_batch", None)
+        if callable(batch_predict):
             try:
-                prediction = self.prediction_service.predict(row, source="UPLOAD")
-            except PredictionValidationError as error:
-                reason = self._error_reason(error)
-                reasons[reason] += 1
-                rejected.append(
-                    {
-                        "rowNumber": row_number,
-                        "customerID": str(row.get("customerID", "")),
-                        "errorReason": reason,
-                        "rawRecord": json.dumps(dict(row), ensure_ascii=False, sort_keys=True),
-                    }
-                )
-                continue
+                batch_results = batch_predict(rows, source="UPLOAD")
             except Exception as error:
                 failed_job = {
                     **initial_job,
                     "status": "FAILED",
-                    "successRows": len(predictions),
-                    "rejectedRows": len(rejected),
-                    "rejectionReasons": dict(reasons),
                     "error": str(error) or error.__class__.__name__,
                     "completedAt": utc_now_iso(),
                 }
-                try:
-                    self.repository.save_upload_job(failed_job)
-                except Exception as failed_job_error:
-                    raise UploadProcessingError(
-                        upload_id,
-                        str(failed_job_error) or failed_job_error.__class__.__name__,
-                    ) from failed_job_error
+                self.repository.save_upload_job(failed_job)
                 raise UploadProcessingError(
                     upload_id,
                     str(error) or error.__class__.__name__,
                 ) from error
-            prediction = dict(prediction)
-            prediction["uploadId"] = upload_id
-            predictions.append(prediction)
+            for row_number, row, result in zip(range(2, len(rows) + 2), rows, batch_results):
+                if isinstance(result, PredictionValidationError):
+                    reason = self._error_reason(result)
+                    reasons[reason] += 1
+                    rejected.append(
+                        {
+                            "rowNumber": row_number,
+                            "customerID": str(row.get("customerID", "")),
+                            "errorReason": reason,
+                            "rawRecord": json.dumps(dict(row), ensure_ascii=False, sort_keys=True),
+                        }
+                    )
+                    continue
+                prediction = dict(result)
+                prediction["uploadId"] = upload_id
+                predictions.append(prediction)
+        else:
+            for row_number, row in enumerate(rows, start=2):
+                try:
+                    prediction = self.prediction_service.predict(row, source="UPLOAD")
+                except PredictionValidationError as error:
+                    reason = self._error_reason(error)
+                    reasons[reason] += 1
+                    rejected.append(
+                        {
+                            "rowNumber": row_number,
+                            "customerID": str(row.get("customerID", "")),
+                            "errorReason": reason,
+                            "rawRecord": json.dumps(dict(row), ensure_ascii=False, sort_keys=True),
+                        }
+                    )
+                    continue
+                except Exception as error:
+                    failed_job = {
+                        **initial_job,
+                        "status": "FAILED",
+                        "successRows": len(predictions),
+                        "rejectedRows": len(rejected),
+                        "rejectionReasons": dict(reasons),
+                        "error": str(error) or error.__class__.__name__,
+                        "completedAt": utc_now_iso(),
+                    }
+                    try:
+                        self.repository.save_upload_job(failed_job)
+                    except Exception as failed_job_error:
+                        raise UploadProcessingError(
+                            upload_id,
+                            str(failed_job_error) or failed_job_error.__class__.__name__,
+                        ) from failed_job_error
+                    raise UploadProcessingError(
+                        upload_id,
+                        str(error) or error.__class__.__name__,
+                    ) from error
+                prediction = dict(prediction)
+                prediction["uploadId"] = upload_id
+                predictions.append(prediction)
 
         total = len(rows)
         successes = len(predictions)
