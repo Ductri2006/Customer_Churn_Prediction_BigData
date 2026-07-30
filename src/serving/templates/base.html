@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="data:,">
+  <title>{% block title %}Churn Predictor{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+</head>
+<body>
+  <div class="app-shell">
+    <nav class="topbar" aria-label="Điều hướng chính">
+      <a class="brand" href="{{ url_for('home') }}"><span class="brand-mark">CP</span><span>Churn Predictor</span></a>
+      <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="primary-nav">Menu</button>
+      <div class="nav-links" id="primary-nav">
+        <a href="{{ url_for('home') }}">Tổng quan</a>
+        <a href="{{ url_for('dashboard_page') }}">Dashboard</a>
+        <a href="{{ url_for('prediction_page') }}">Dự đoán</a>
+        <a href="{{ url_for('search_page') }}">Tìm kiếm</a>
+        <a href="{{ url_for('upload_page') }}">Upload</a>
+      </div>
+    </nav>
+    <main class="page-shell">{% block content %}{% endblock %}</main>
+  </div>
+  <script src="{{ url_for('static', filename='js/common.js') }}"></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

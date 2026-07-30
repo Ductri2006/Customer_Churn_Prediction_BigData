@@ -34,9 +34,21 @@ def run_module_c(
         expected_model_version=expected_model_version,
     )
     destination = output_root / run_id
+    module_destination = destination / "module-c"
+    # Khi Concept 1 da co Module A trong cung run, chi publish them subtree
+    # module-c. Cach nay giu duoc hop dong cu (run_module_c doc lap) va cho
+    # phep A -> B -> C -> D dung chung mot runId.
+    merge_into_existing_run = destination.exists()
+    if merge_into_existing_run and module_destination.exists():
+        raise FileExistsError(f"Module C output already exists: {module_destination}")
     output_root.mkdir(parents=True, exist_ok=True)
+    staging_parent = destination.parent if merge_into_existing_run else output_root
     staging = Path(
-        tempfile.mkdtemp(prefix=f".{run_id}.", suffix=".staging", dir=output_root)
+        tempfile.mkdtemp(
+            prefix=f".{run_id}.module-c.",
+            suffix=".staging",
+            dir=staging_parent,
+        )
     )
 
     try:
@@ -88,7 +100,13 @@ def run_module_c(
             output_locations=output_locations,
         )
         (module_c_root / "_SUCCESS").touch()
-        publish_directory_atomically(staging, destination)
+        if merge_into_existing_run:
+            publish_directory_atomically(module_c_root, module_destination)
+            # Staging luc nay da rong sau khi move module-c; xoa de workspace
+            # khong con thu muc tam neu che do gop run dang duoc dung.
+            staging.rmdir()
+        else:
+            publish_directory_atomically(staging, destination)
     except BaseException:
         remove_staging_directory(staging)
         raise
@@ -115,6 +133,8 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")
     args = build_parser().parse_args(argv)
     summary = run_module_c(
         args.input,

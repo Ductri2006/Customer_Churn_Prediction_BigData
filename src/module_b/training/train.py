@@ -3,6 +3,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import platform
 import sys
 from pathlib import Path
@@ -152,6 +153,7 @@ def train_model(
     metadata: dict[str, Any] = {
         "artifactType": ARTIFACT_TYPE,
         "artifactFormatVersion": ARTIFACT_FORMAT_VERSION,
+        "executionMode": os.environ.get("EXECUTION_MODE", "LOCAL"),
         "modelVersion": resolved_model_version,
         "threshold": threshold,
         "thresholdReason": threshold_reason,
@@ -196,6 +198,8 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")
     args = build_parser().parse_args(argv)
     manifest = train_model(
         args.input,
