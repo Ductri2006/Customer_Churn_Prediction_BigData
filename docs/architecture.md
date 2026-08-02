@@ -18,11 +18,9 @@ flowchart LR
   DFS --- Report
 ```
 
-`StorageBackend` has two implementations:
-
-- `LocalFilesystemStorage`: single-machine backend simulating the DFS contract
-  for a lightweight demo. It is not a real DFS.
-- `HdfsStorage`: optional real HDFS backend using `hdfs dfs`.
+`StorageBackend` dùng `LocalFilesystemStorage` làm DFS của đồ án. Backend này
+chạy trên một máy, nhưng vẫn giữ đúng hợp đồng staging, `_SUCCESS`, publish
+bất biến và đường dẫn logic của Concept 1.
 
 ## Local Concept 1 execution
 
@@ -42,8 +40,8 @@ flowchart LR
 ```
 
 The RAM buffer is capped by both record and byte count. It is temporary map
-output, not the final storage layer. Hadoop mode keeps Hadoop's native sort,
-spill and shuffle.
+output, not the final storage layer. Khi đầy, buffer được sort và spill xuống
+vùng tạm của riêng job trước khi reducer đọc bằng iterator.
 
 ## Automated learning contract
 

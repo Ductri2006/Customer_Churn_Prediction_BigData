@@ -248,6 +248,8 @@ class ModuleBToCIntegrationTest(unittest.TestCase):
         run_root = output_root / run_id
         for module in ("module-a", "module-c", "module-d"):
             self.assertTrue((run_root / module / "_SUCCESS").is_file())
+        self.assertFalse((run_root / "module-c" / "stage").exists())
+        self.assertFalse((run_root / "module-d" / "stage").exists())
         self.assertTrue((model_dir / "_SUCCESS").is_file())
         self.assertTrue(
             (run_root / "module-d" / "reports" / "final_report.json").is_file()

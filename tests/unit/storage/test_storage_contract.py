@@ -11,23 +11,23 @@ class BackendNeutralLocationTest(unittest.TestCase):
     def test_non_local_uri_is_not_coerced_to_pathlib_path(self) -> None:
         self.assertTrue(hasattr(storage_base, "StorageLocation"))
         location = storage_base.StorageLocation(
-            backend_name="hdfs",
+            backend_name="remote-dfs",
             logical_path="customer-churn/run-001",
-            uri="hdfs://namenode:8020/customer-churn/run-001",
+            uri="dfs://cluster/customer-churn/run-001",
         )
 
         self.assertEqual(
             location.uri,
-            "hdfs://namenode:8020/customer-churn/run-001",
+            "dfs://cluster/customer-churn/run-001",
         )
         self.assertNotIsInstance(location.uri, Path)
         self.assertEqual(str(location), location.uri)
 
-    def test_fake_non_local_backend_can_return_hdfs_location(self) -> None:
-        class FakeHdfsBackend(storage_base.StorageBackend):
+    def test_fake_non_local_backend_can_return_dfs_location(self) -> None:
+        class FakeRemoteDfsBackend(storage_base.StorageBackend):
             @property
             def backend_name(self) -> str:
-                return "hdfs"
+                return "remote-dfs"
 
             @property
             def root(self) -> storage_base.StorageLocation:
@@ -36,9 +36,9 @@ class BackendNeutralLocationTest(unittest.TestCase):
             def location(self, path: Any) -> storage_base.StorageLocation:
                 logical = str(path).strip("/")
                 return storage_base.StorageLocation(
-                    backend_name="hdfs",
+                    backend_name="remote-dfs",
                     logical_path=logical,
-                    uri=f"hdfs://namenode:8020/{logical}",
+                    uri=f"dfs://cluster/{logical}",
                 )
 
             def join(self, base: Any, *parts: str) -> storage_base.StorageLocation:
@@ -72,11 +72,11 @@ class BackendNeutralLocationTest(unittest.TestCase):
             def cleanup(self, target: Any) -> None:
                 raise NotImplementedError
 
-        location = FakeHdfsBackend().location("customer-churn/run-001")
+        location = FakeRemoteDfsBackend().location("customer-churn/run-001")
 
         self.assertEqual(
             location.uri,
-            "hdfs://namenode:8020/customer-churn/run-001",
+            "dfs://cluster/customer-churn/run-001",
         )
         self.assertNotIsInstance(location.uri, Path)
 

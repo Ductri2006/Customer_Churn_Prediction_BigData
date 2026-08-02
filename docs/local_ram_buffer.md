@@ -1,7 +1,6 @@
 # Local MapReduce RAM buffer
 
-The local demo follows the Concept 1 execution chain without requiring a
-Hadoop cluster:
+The local demo follows the Concept 1 execution chain:
 
 `Storage -> InputFormat -> Mapper -> bounded RAM buffer -> Partition -> optional Combiner -> Spill/Merge -> streaming Reducer -> Storage`
 
@@ -24,5 +23,5 @@ The job manifests expose these counters:
 - `combineInputRecords`, `combineOutputRecords`
 - `reducerInputGroups`, `reducerOutputRecords`
 
-Hadoop execution is unchanged. Hadoop Streaming continues to use Hadoop's
-native sort, spill and shuffle rather than this Python local engine.
+Đây là execution engine duy nhất của đồ án. Không có runtime phân tán thứ hai;
+vì vậy cấu hình `maxRecords` và `maxBytes` luôn là giới hạn bộ nhớ chính thức.

@@ -78,6 +78,7 @@ class ModuleDLocalIntegrationTest(unittest.TestCase):
             storage.publish.assert_called_once()
 
             module_root = root / "runs" / "d-integration" / "module-d"
+            self.assertFalse((module_root / "stage").exists())
             self.assertEqual(summary["jobs"], {"D1": "SUCCESS", "D2": "SUCCESS", "D3": "SUCCESS", "D4": "SUCCESS"})
             self.assertEqual(summary["evaluation"]["evaluatedRows"], 2)
             self.assertTrue((module_root / "_SUCCESS").exists())

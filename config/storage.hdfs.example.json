@@ -1,6 +1,0 @@
-{
-  "backend": "hdfs",
-  "hdfs": {
-    "root": "/customer-churn"
-  }
-}

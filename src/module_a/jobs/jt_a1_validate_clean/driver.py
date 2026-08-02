@@ -33,7 +33,7 @@ def run_a1(
     run_id: str,
     execution_config: LocalMapReduceConfig | None = None,
 ) -> dict[str, Any]:
-    """Chạy local JT-A1 bằng đúng mapper/combiner/reducer dùng cho Hadoop."""
+    """Chạy JT-A1 bằng mapper/combiner/reducer của Concept 1 trên máy local."""
 
     validate_identifier(run_id, "run_id")
     if output_dir.exists():

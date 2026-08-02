@@ -110,6 +110,10 @@ def run_module_c(
             run_id=run_id,
             output_locations=output_locations,
         )
+        # C1's scored detail is only an input for C2/C3. The consolidated
+        # details/summary/rejected artifacts above are the durable contract.
+        # Do not publish local execution stages into DFS.
+        shutil.rmtree(module_c_root / "stage")
         module_area = StagingArea(
             location=backend.join(staging_area.location, "module-c"),
             local_path=module_c_root,

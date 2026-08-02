@@ -90,8 +90,8 @@ def run_module_d(
             model_version=model_version,
         )
 
-        # Publish layout de doc: report goc giu trong stage, ban de dung dat
-        # o cac thu muc evaluation/service/segment/reports.
+        # Publish only consolidated artifacts. Per-job stage files are local
+        # execution details and are removed before the DFS commit.
         for source, target in (
             (d1_dir / "evaluation.json", staging / "evaluation" / "evaluation.json"),
             (d2_dir / "service_statistics.json", staging / "service" / "service_statistics.json"),
@@ -123,12 +123,13 @@ def run_module_d(
                 **final_report,
                 "sources": {
                     "predictionDetail": str(prediction_csv.resolve()),
-                    "D1": str((staging / "evaluation" / "evaluation.json").resolve()),
-                    "D2": str((staging / "service" / "service_statistics.json").resolve()),
-                    "D3": str((staging / "segment" / "segment_statistics.json").resolve()),
+                    "D1": f"{run_id}/module-d/evaluation/evaluation.json",
+                    "D2": f"{run_id}/module-d/service/service_statistics.json",
+                    "D3": f"{run_id}/module-d/segment/segment_statistics.json",
                 },
             },
         )
+        shutil.rmtree(stage_root)
         backend.mark_success(staging_area)
         published = backend.publish(staging_area, destination)
     except BaseException:

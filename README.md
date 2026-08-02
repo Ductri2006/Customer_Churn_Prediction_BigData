@@ -1,14 +1,12 @@
-# Customer Churn Prediction - Concept 1, DFS-ready local demo
+# Customer Churn Prediction - Concept 1 với DFS local
 
 The project implements the lecturer's Concept 1 flow:
 
 `Storage -> InputFormat -> Mapper -> bounded RAM -> Partition/Combine -> Spill/Region -> Reducer -> Storage`
 
-The default demo does **not** require HDFS, Hadoop, YARN, Java or WSL.
-`LocalFilesystemStorage` is a single-machine backend that simulates the DFS
-storage contract for the demo; it is not a real distributed file system.
-`HdfsStorage` and the existing Hadoop Streaming launchers remain optional when
-a real cluster is available.
+Đồ án chỉ dùng abstraction `DFS` chạy trên filesystem local để nhẹ máy.
+`LocalFilesystemStorage` quản lý đường dẫn, staging, `_SUCCESS` và publish bất
+biến. Dữ liệu bền vững nằm trong thư mục DFS; RAM chỉ giữ map output tạm thời.
 
 ## Main capabilities
 
@@ -47,9 +45,18 @@ python -m src.ingestion.orchestrator `
 
 With `Churn`, the command creates an immutable dataset version, trains a
 candidate, evaluates the quality gate, promotes/rejects it, then produces
-predictions and reports using the resolved active model. Without `Churn`, pass
-`--model <artifact>` for prediction-only processing; the CSV is never
-retrained.
+predictions and reports using the resolved active model. Without `Churn`, the
+active registry model is selected automatically; `--model <artifact>` can still
+pin an explicit artifact. Unlabeled CSV data is never retrained.
+
+Có thể chạy cùng luồng bằng PowerShell:
+
+```powershell
+.\scripts\run_concept1.ps1 `
+  -InputCsv data\WA_Fn-UseC_-Telco-Customer-Churn.csv `
+  -OutputRoot .runtime `
+  -IngestId concept1-final
+```
 
 ## Web
 
@@ -63,17 +70,6 @@ python -m src.serving.app
 - `POST /api/predict`: single-customer prediction
 - Existing dashboard/search/run endpoints are unchanged.
 
-## Optional real HDFS
-
-Use `config/storage.hdfs.example.json` with the `HdfsStorage` adapter, or keep
-using `scripts/run_concept1.ps1` and `scripts/hadoop/*`. The adapter never turns
-an `hdfs://` URI into `pathlib.Path`; it uses `hdfs dfs` for staging,
-`_SUCCESS`, immutable publish and cleanup.
-
-The installed Hadoop CLI reports `fs.defaultFS=file:///`, so no distributed
-NameNode/DataNode cluster is available. Real distributed HDFS integration is
-`NOT RUN - cluster unavailable`; the HDFS command contract is covered by tests.
-
 ## Documentation
 
 - [Architecture](docs/architecture.md)
@@ -81,6 +77,5 @@ NameNode/DataNode cluster is available. Real distributed HDFS integration is
 - [Local RAM buffer](docs/local_ram_buffer.md)
 - [Ingestion routing](docs/ingestion.md)
 - [Model registry and quality gate](docs/model_registry.md)
-- [Hadoop memory settings](docs/hadoop_memory.md)
 - [Deployment](docs/deployment.md)
 - [Concept 1 module diagrams](docs/diagrams)
