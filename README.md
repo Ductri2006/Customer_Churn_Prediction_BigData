@@ -76,6 +76,7 @@ python -m src.serving.app
 
 ## Documentation
 
+- [Editable diagrams.net / draw.io Concept 1 diagram](docs/diagrams/concept1_full_project_detailed.drawio)
 - [Detailed full-project Concept 1 diagram](docs/diagrams/concept1_full_project_detailed.svg)
 - [Architecture](docs/architecture.md)
 - [Storage backends](docs/storage_backends.md)

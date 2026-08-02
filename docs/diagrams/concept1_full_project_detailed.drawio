@@ -1,0 +1,285 @@
+<mxfile host="app.diagrams.net" agent="Codex" version="26.0.9" pages="1">
+  <diagram id="concept1-as-built" name="Concept 1 - As Built">
+    <mxGraphModel dx="1800" dy="1100" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1800" pageHeight="1100" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+
+        <mxCell id="title" value="CONCEPT 1 - CUSTOMER CHURN PREDICTION (AS-BUILT)" style="text;html=1;align=left;verticalAlign=middle;fontSize=30;fontStyle=1;fontColor=#F15A24;" vertex="1" parent="1">
+          <mxGeometry x="70" y="20" width="1050" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="title-line" value="" style="shape=line;html=1;strokeColor=#F15A24;strokeWidth=2;" vertex="1" parent="1">
+          <mxGeometry x="60" y="70" width="1680" height="10" as="geometry" />
+        </mxCell>
+
+        <mxCell id="client" value="&lt;b&gt;Client Program&lt;/b&gt;&lt;br&gt;Web / CLI / CSV upload" style="ellipse;whiteSpace=wrap;html=1;fillColor=#F7FBFF;strokeColor=#375A78;strokeWidth=2;fontSize=14;" vertex="1" parent="1">
+          <mxGeometry x="40" y="95" width="165" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="submit" value="&lt;b&gt;Submit Job: CSV + ingestId&lt;/b&gt;" style="shape=singleArrow;whiteSpace=wrap;html=1;arrowWidth=0.35;arrowSize=0.16;fillColor=#FFFFFF;strokeColor=#375A78;strokeWidth=2;fontSize=18;" vertex="1" parent="1">
+          <mxGeometry x="230" y="100" width="480" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="coordinator" value="&lt;b&gt;Job&lt;br&gt;Coordinator&lt;/b&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#91D34F;strokeColor=#2F5D8A;strokeWidth=2;fontSize=18;" vertex="1" parent="1">
+          <mxGeometry x="745" y="90" width="150" height="95" as="geometry" />
+        </mxCell>
+        <mxCell id="coord-note" value="• Kiểm tra ingestId + dataset bất biến&lt;br&gt;• Chia record round-robin cho M1 / M2 / M3&lt;br&gt;• Thu counters, pin modelVersion, publish atomic&lt;br&gt;• Có nhãn: A → B → C → D; không nhãn: C → D" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F8FBFF;strokeColor=#375A78;fontSize=13;align=left;spacingLeft=10;" vertex="1" parent="1">
+          <mxGeometry x="930" y="88" width="500" height="105" as="geometry" />
+        </mxCell>
+        <mxCell id="coord-edge" edge="1" parent="1" source="coordinator" target="coord-note" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;strokeColor=#263B50;strokeWidth=2;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <mxCell id="dfs-input-title" value="&lt;b&gt;DFS INPUT&lt;/b&gt;" style="text;html=1;align=center;fontSize=18;" vertex="1" parent="1">
+          <mxGeometry x="30" y="230" width="150" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="dfs-input" value="&lt;b&gt;Immutable input CSV&lt;/b&gt;&lt;br&gt;21 cột → A-B-C-D&lt;br&gt;20 cột → C-D" style="shape=datastore;whiteSpace=wrap;html=1;fillColor=#F7FBFF;strokeColor=#375A78;strokeWidth=2;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="35" y="285" width="155" height="145" as="geometry" />
+        </mxCell>
+        <mxCell id="inputformat-title" value="&lt;b&gt;InputFormat&lt;/b&gt;" style="text;html=1;align=center;fontSize=15;" vertex="1" parent="1">
+          <mxGeometry x="205" y="220" width="150" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="splits" value="split 1&lt;hr&gt;split 2&lt;hr&gt;split 3&lt;hr&gt;split 4&lt;hr&gt;split N" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#375A78;strokeWidth=2;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="220" y="255" width="120" height="205" as="geometry" />
+        </mxCell>
+        <mxCell id="input-to-splits" edge="1" parent="1" source="dfs-input" target="splits" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;strokeColor=#263B50;strokeWidth=2;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <mxCell id="m1-label" value="&lt;b&gt;M1&lt;/b&gt;" style="text;html=1;fontSize=18;" vertex="1" parent="1">
+          <mxGeometry x="380" y="210" width="60" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="m1" value="&lt;b&gt;Task Tracker - mapper worker 1&lt;/b&gt;" style="swimlane;html=1;rounded=1;horizontal=1;startSize=38;fillColor=#CFE2F7;strokeColor=#2F5D8A;strokeWidth=2;fontSize=17;" vertex="1" parent="1">
+          <mxGeometry x="380" y="240" width="640" height="365" as="geometry" />
+        </mxCell>
+        <mxCell id="m1-input" value="&lt;b&gt;InputFormat&lt;/b&gt;&lt;br&gt;schema + row parser" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#375A78;fontSize=13;" vertex="1" parent="m1">
+          <mxGeometry x="30" y="85" width="145" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="m1-select" value="Coordinator&lt;br&gt;assigned job?" style="rhombus;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#375A78;fontSize=13;" vertex="1" parent="m1">
+          <mxGeometry x="195" y="72" width="130" height="95" as="geometry" />
+        </mxCell>
+        <mxCell id="job-a" value="&lt;b&gt;JOB A - labeled&lt;/b&gt;&lt;br&gt;A1 map: validate + clean" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFF5CD;strokeColor=#8A6D12;fontSize=13;" vertex="1" parent="m1">
+          <mxGeometry x="350" y="50" width="185" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="job-c" value="&lt;b&gt;JOB C - active model&lt;/b&gt;&lt;br&gt;C1 map: predict_proba" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E8F7E2;strokeColor=#4F7B38;fontSize=13;" vertex="1" parent="m1">
+          <mxGeometry x="350" y="140" width="185" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="ram" value="&lt;b&gt;BOUNDED RAM&lt;/b&gt;&lt;br&gt;maxRecords + maxBytes" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#8FB9E6;strokeColor=#2F5D8A;strokeWidth=2;fontSize=14;" vertex="1" parent="m1">
+          <mxGeometry x="350" y="235" width="185" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="partition" value="&lt;b&gt;partition() / combine()&lt;/b&gt;&lt;br&gt;stable key → reducer partition" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFF02C;strokeColor=#5E6C75;fontSize=13;" vertex="1" parent="m1">
+          <mxGeometry x="115" y="250" width="210" height="75" as="geometry" />
+        </mxCell>
+        <mxCell id="regions" value="&lt;b&gt;TEMP REGIONS&lt;/b&gt;&lt;br&gt;sorted spill 1&lt;br&gt;sorted spill 2&lt;br&gt;merged iterator" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;fillColor=#8FB9E6;strokeColor=#2F5D8A;strokeWidth=2;fontSize=13;" vertex="1" parent="m1">
+          <mxGeometry x="555" y="105" width="75" height="205" as="geometry" />
+        </mxCell>
+        <mxCell id="m1-e1" edge="1" parent="m1" source="m1-input" target="m1-select" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=block;strokeColor=#263B50;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="m1-e2" value="A1" edge="1" parent="m1" source="m1-select" target="job-a" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=block;strokeColor=#263B50;fontSize=11;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="m1-e3" value="C1" edge="1" parent="m1" source="m1-select" target="job-c" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=block;strokeColor=#263B50;fontSize=11;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="m1-e4" edge="1" parent="m1" source="job-a" target="ram" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=block;strokeColor=#263B50;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="m1-e5" edge="1" parent="m1" source="job-c" target="ram" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=block;strokeColor=#263B50;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="m1-e6" edge="1" parent="m1" source="ram" target="partition" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=block;strokeColor=#263B50;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="m1-e7" edge="1" parent="m1" source="partition" target="regions" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=block;strokeColor=#263B50;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="splits-m1" edge="1" parent="1" source="splits" target="m1-input" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;strokeColor=#263B50;strokeWidth=2;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <mxCell id="m2-label" value="&lt;b&gt;M2&lt;/b&gt;" style="text;html=1;fontSize=18;" vertex="1" parent="1">
+          <mxGeometry x="390" y="630" width="60" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="m2" value="&lt;b&gt;Task Tracker - mapper worker 2&lt;/b&gt;&lt;br&gt;real concurrent thread&lt;br&gt;round-robin records · A1 hoặc C1&lt;br&gt;own bounded RAM + spill regions" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#CFE2F7;strokeColor=#2F5D8A;strokeWidth=2;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="410" y="665" width="340" height="125" as="geometry" />
+        </mxCell>
+        <mxCell id="m2-region" value="Region 1&lt;br&gt;Region 2" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;fillColor=#8FB9E6;strokeColor=#2F5D8A;strokeWidth=2;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="825" y="665" width="105" height="125" as="geometry" />
+        </mxCell>
+        <mxCell id="m2-r" edge="1" parent="1" source="m2" target="m2-region" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=block;strokeColor=#263B50;strokeWidth=2;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="splits-m2" edge="1" parent="1" source="splits" target="m2" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;strokeColor=#263B50;strokeWidth=2;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <mxCell id="m3-label" value="&lt;b&gt;M3&lt;/b&gt;" style="text;html=1;fontSize=18;" vertex="1" parent="1">
+          <mxGeometry x="390" y="805" width="60" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="m3" value="&lt;b&gt;Task Tracker - mapper worker 3&lt;/b&gt;&lt;br&gt;real concurrent thread&lt;br&gt;round-robin records · A1 hoặc C1&lt;br&gt;own bounded RAM + spill regions" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#CFE2F7;strokeColor=#2F5D8A;strokeWidth=2;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="410" y="840" width="340" height="125" as="geometry" />
+        </mxCell>
+        <mxCell id="m3-region" value="Region 1&lt;br&gt;Region 2" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;fillColor=#8FB9E6;strokeColor=#2F5D8A;strokeWidth=2;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="825" y="840" width="105" height="125" as="geometry" />
+        </mxCell>
+        <mxCell id="m3-r" edge="1" parent="1" source="m3" target="m3-region" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=block;strokeColor=#263B50;strokeWidth=2;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="splits-m3" edge="1" parent="1" source="splits" target="m3" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;strokeColor=#263B50;strokeWidth=2;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <mxCell id="r1-label" value="&lt;b&gt;R1 - MODULE A THEN MODULE B&lt;/b&gt;" style="text;html=1;fontSize=18;" vertex="1" parent="1">
+          <mxGeometry x="1080" y="215" width="390" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="r1" value="&lt;b&gt;Reducer Task Tracker&lt;/b&gt;" style="swimlane;html=1;rounded=1;horizontal=1;startSize=38;fillColor=#FFC58E;strokeColor=#9B5C22;strokeWidth=2;fontSize=17;" vertex="1" parent="1">
+          <mxGeometry x="1075" y="250" width="420" height="330" as="geometry" />
+        </mxCell>
+        <mxCell id="r1-read" value="read" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#375A78;fontSize=13;" vertex="1" parent="r1">
+          <mxGeometry x="35" y="60" width="75" height="45" as="geometry" />
+        </mxCell>
+        <mxCell id="r1-sort" value="sort" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#375A78;fontSize=13;" vertex="1" parent="r1">
+          <mxGeometry x="135" y="60" width="75" height="45" as="geometry" />
+        </mxCell>
+        <mxCell id="r1-a" value="&lt;b&gt;A1 reduce → A2 → A3&lt;/b&gt;&lt;br&gt;clean → SHA256 80/20 → quality" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFF02C;strokeColor=#5E6C75;fontSize=13;" vertex="1" parent="r1">
+          <mxGeometry x="35" y="135" width="175" height="75" as="geometry" />
+        </mxCell>
+        <mxCell id="r1-b" value="&lt;b&gt;B: split A-TRAIN + fit&lt;/b&gt;&lt;br&gt;56 train · 14 valid · 10 gate&lt;br&gt;20 final test chỉ báo cáo" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFF02C;strokeColor=#5E6C75;fontSize=13;" vertex="1" parent="r1">
+          <mxGeometry x="235" y="135" width="165" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="gate" value="Quality gate&lt;br&gt;PROMOTE / REJECT" style="rhombus;whiteSpace=wrap;html=1;fillColor=#FFF02C;strokeColor=#5E6C75;fontSize=12;" vertex="1" parent="r1">
+          <mxGeometry x="135" y="235" width="150" height="75" as="geometry" />
+        </mxCell>
+        <mxCell id="r1-e1" edge="1" parent="r1" source="r1-read" target="r1-sort" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=block;strokeColor=#263B50;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="r1-e2" edge="1" parent="r1" source="r1-sort" target="r1-a" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=block;strokeColor=#263B50;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="r1-e3" edge="1" parent="r1" source="r1-a" target="r1-b" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=block;strokeColor=#263B50;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="r1-e4" edge="1" parent="r1" source="r1-b" target="gate" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=block;strokeColor=#263B50;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <mxCell id="dfs-model-title" value="&lt;b&gt;DFS MODEL&lt;/b&gt;" style="text;html=1;align=center;fontSize=18;" vertex="1" parent="1">
+          <mxGeometry x="1520" y="220" width="200" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="dfs-model" value="&lt;b&gt;Consolidated output 1&lt;/b&gt;&lt;br&gt;active model artifact&lt;br&gt;20% final-test metrics&lt;br&gt;registry event + _SUCCESS" style="shape=datastore;whiteSpace=wrap;html=1;fillColor=#F7FBFF;strokeColor=#375A78;strokeWidth=2;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="1525" y="270" width="200" height="170" as="geometry" />
+        </mxCell>
+        <mxCell id="gate-model" value="PASS → promote" edge="1" parent="1" source="gate" target="dfs-model" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;strokeColor=#263B50;strokeWidth=2;fontSize=11;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="model-loop" value="next C1 resolves active model" edge="1" parent="1" source="dfs-model" target="job-c" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;dashed=1;dashPattern=8 6;strokeColor=#1F4F8F;strokeWidth=2;fontSize=11;">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1505" y="205" />
+              <mxPoint x="900" y="205" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+
+        <mxCell id="r2-label" value="&lt;b&gt;R2 - MODULE C THEN MODULE D&lt;/b&gt;" style="text;html=1;fontSize=18;" vertex="1" parent="1">
+          <mxGeometry x="1080" y="610" width="390" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="r2" value="&lt;b&gt;Reducer Task Tracker&lt;/b&gt;" style="swimlane;html=1;rounded=1;horizontal=1;startSize=38;fillColor=#FFC58E;strokeColor=#9B5C22;strokeWidth=2;fontSize=17;" vertex="1" parent="1">
+          <mxGeometry x="1075" y="645" width="430" height="350" as="geometry" />
+        </mxCell>
+        <mxCell id="r2-read" value="read" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#375A78;fontSize=13;" vertex="1" parent="r2">
+          <mxGeometry x="30" y="55" width="65" height="42" as="geometry" />
+        </mxCell>
+        <mxCell id="r2-sort" value="sort" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#375A78;fontSize=13;" vertex="1" parent="r2">
+          <mxGeometry x="120" y="55" width="65" height="42" as="geometry" />
+        </mxCell>
+        <mxCell id="r2-c" value="&lt;b&gt;C1 reduce → C2 → C3&lt;/b&gt;&lt;br&gt;score → risk → reconcile" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFF02C;strokeColor=#5E6C75;fontSize=13;" vertex="1" parent="r2">
+          <mxGeometry x="215" y="48" width="190" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="d1" value="&lt;b&gt;D1 Evaluation&lt;/b&gt;&lt;br&gt;TP/FP/TN/FN" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#375A78;fontSize=12;" vertex="1" parent="r2">
+          <mxGeometry x="30" y="145" width="115" height="65" as="geometry" />
+        </mxCell>
+        <mxCell id="d2" value="&lt;b&gt;D2 Service&lt;/b&gt;&lt;br&gt;contract / internet" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#375A78;fontSize=12;" vertex="1" parent="r2">
+          <mxGeometry x="160" y="145" width="115" height="65" as="geometry" />
+        </mxCell>
+        <mxCell id="d3" value="&lt;b&gt;D3 Segment&lt;/b&gt;&lt;br&gt;tenure / risk" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#375A78;fontSize=12;" vertex="1" parent="r2">
+          <mxGeometry x="290" y="145" width="115" height="65" as="geometry" />
+        </mxCell>
+        <mxCell id="d4" value="&lt;b&gt;D4 reduce()&lt;/b&gt;&lt;br&gt;join one final report" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFF02C;strokeColor=#5E6C75;fontSize=13;" vertex="1" parent="r2">
+          <mxGeometry x="130" y="235" width="175" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="outputformat" value="OutputFormat" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#375A78;fontSize=13;" vertex="1" parent="r2">
+          <mxGeometry x="145" y="310" width="145" height="32" as="geometry" />
+        </mxCell>
+        <mxCell id="r2-e1" edge="1" parent="r2" source="r2-read" target="r2-sort" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=block;strokeColor=#263B50;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="r2-e2" edge="1" parent="r2" source="r2-sort" target="r2-c" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=block;strokeColor=#263B50;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="r2-e3" edge="1" parent="r2" source="r2-c" target="d1" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=block;strokeColor=#263B50;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="r2-e4" edge="1" parent="r2" source="r2-c" target="d2" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=block;strokeColor=#263B50;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="r2-e5" edge="1" parent="r2" source="r2-c" target="d3" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=block;strokeColor=#263B50;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="r2-e6" edge="1" parent="r2" source="d1" target="d4" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=block;strokeColor=#263B50;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="r2-e7" edge="1" parent="r2" source="d2" target="d4" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=block;strokeColor=#263B50;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="r2-e8" edge="1" parent="r2" source="d3" target="d4" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=block;strokeColor=#263B50;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="r2-e9" edge="1" parent="r2" source="d4" target="outputformat" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=block;strokeColor=#263B50;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <mxCell id="dfs-output-title" value="&lt;b&gt;DFS BUSINESS OUTPUT&lt;/b&gt;" style="text;html=1;align=center;fontSize=18;" vertex="1" parent="1">
+          <mxGeometry x="1515" y="625" width="220" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="dfs-output" value="&lt;b&gt;Consolidated output 2&lt;/b&gt;&lt;br&gt;prediction_detail.csv&lt;br&gt;risk summary&lt;br&gt;final_report.json&lt;br&gt;manifest + _SUCCESS&lt;hr&gt;NO part-* · NO stage/&lt;br&gt;NO persistent spill files" style="shape=datastore;whiteSpace=wrap;html=1;fillColor=#F7FBFF;strokeColor=#375A78;strokeWidth=2;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="1530" y="675" width="195" height="245" as="geometry" />
+        </mxCell>
+        <mxCell id="output-edge" edge="1" parent="1" source="outputformat" target="dfs-output" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;strokeColor=#263B50;strokeWidth=2;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <mxCell id="regions-r1" edge="1" parent="1" source="regions" target="r1-read" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;strokeColor=#263B50;strokeWidth=2;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="m2-r1" edge="1" parent="1" source="m2-region" target="r1-read" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;strokeColor=#263B50;strokeWidth=2;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="m3-r1" edge="1" parent="1" source="m3-region" target="r1-read" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;strokeColor=#263B50;strokeWidth=2;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="regions-r2" edge="1" parent="1" source="regions" target="r2-read" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;strokeColor=#263B50;strokeWidth=2;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="m2-r2" edge="1" parent="1" source="m2-region" target="r2-read" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;strokeColor=#263B50;strokeWidth=2;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="m3-r2" edge="1" parent="1" source="m3-region" target="r2-read" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;strokeColor=#263B50;strokeWidth=2;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <mxCell id="durability" value="&lt;b&gt;Durability rule&lt;/b&gt;&lt;br&gt;1. Mỗi mapper có bounded RAM.&lt;br&gt;2. RAM đầy → sorted spill trong thư mục job tạm.&lt;br&gt;3. Reducer đọc grouped iterator.&lt;br&gt;4. Spill/stage bị xóa sau xử lý.&lt;br&gt;5. DFS chỉ giữ artifact tổng hợp cần thiết." style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F8FBFF;strokeColor=#375A78;fontSize=12;align=left;spacingLeft=8;" vertex="1" parent="1">
+          <mxGeometry x="35" y="505" width="300" height="160" as="geometry" />
+        </mxCell>
+        <mxCell id="auto" value="&lt;b&gt;Automatic learning&lt;/b&gt;&lt;br&gt;Có nhãn: A → B → active model → C → D.&lt;br&gt;Không nhãn: active model → C → D.&lt;br&gt;Predicted labels không bao giờ thành training labels." style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F8FBFF;strokeColor=#375A78;fontSize=12;align=left;spacingLeft=8;" vertex="1" parent="1">
+          <mxGeometry x="35" y="700" width="300" height="125" as="geometry" />
+        </mxCell>
+        <mxCell id="map-phase" value="&lt;b&gt;MAP PHASE - 3 REAL CONCURRENT TASKS&lt;/b&gt;" style="text;html=1;align=center;fontSize=18;fontColor=#375A78;" vertex="1" parent="1">
+          <mxGeometry x="380" y="1015" width="640" height="35" as="geometry" />
+        </mxCell>
+        <mxCell id="reduce-phase" value="&lt;b&gt;REDUCE PHASE - STREAM, FIT, AGGREGATE&lt;/b&gt;" style="text;html=1;align=center;fontSize=18;fontColor=#9B5C22;" vertex="1" parent="1">
+          <mxGeometry x="1075" y="1015" width="430" height="35" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
