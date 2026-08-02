@@ -4,8 +4,10 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import Mock, patch
 
 from src.module_a.run import run_module_a
+from src.storage.local_filesystem import LocalFilesystemStorage
 
 
 FIXTURE = Path(__file__).parents[1] / "fixtures" / "telco_small.csv"
@@ -54,6 +56,63 @@ class ModuleALocalIntegrationTest(unittest.TestCase):
 
             with self.assertRaises(FileExistsError):
                 run_module_a(FIXTURE, output_root, run_id="module-a-duplicate")
+
+    def test_injected_storage_controls_publish_and_cleanup(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            output_root = Path(temporary) / "runs"
+            storage = LocalFilesystemStorage(output_root)
+            storage.publish = Mock(wraps=storage.publish)
+            storage.cleanup = Mock(wraps=storage.cleanup)
+
+            run_module_a(
+                FIXTURE,
+                output_root,
+                run_id="module-a-storage",
+                storage=storage,
+            )
+
+            storage.publish.assert_called_once()
+            storage.cleanup.assert_not_called()
+
+            with patch("src.module_a.run.run_a2", side_effect=RuntimeError("boom")):
+                with self.assertRaisesRegex(RuntimeError, "boom"):
+                    run_module_a(
+                        FIXTURE,
+                        output_root,
+                        run_id="module-a-failed",
+                        storage=storage,
+                    )
+
+            storage.cleanup.assert_called_once()
+            self.assertFalse(
+                (output_root / "module-a-failed" / "module-a").exists()
+            )
+
+    def test_publish_failure_after_success_marker_cleans_once(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            output_root = Path(temporary) / "runs"
+            storage = LocalFilesystemStorage(output_root)
+            real_cleanup = storage.cleanup
+            storage.cleanup = Mock(wraps=real_cleanup)
+
+            def fail_publish(staging: object, destination: object, **kwargs: object) -> None:
+                self.assertTrue(staging.local_path.joinpath("_SUCCESS").is_file())
+                raise RuntimeError("publish failed after success")
+
+            storage.publish = Mock(side_effect=fail_publish)
+
+            with self.assertRaisesRegex(RuntimeError, "publish failed after success"):
+                run_module_a(
+                    FIXTURE,
+                    output_root,
+                    run_id="module-a-publish-failed",
+                    storage=storage,
+                )
+
+            storage.cleanup.assert_called_once()
+            self.assertFalse(
+                (output_root / "module-a-publish-failed" / "module-a").exists()
+            )
 
 
 if __name__ == "__main__":

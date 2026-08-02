@@ -10,9 +10,23 @@ from pathlib import Path
 from typing import Any, Iterable, Mapping, Sequence
 
 from src.common.exceptions import ContractError
+from src.storage.base import StorageBackend, StorageLocation
+from src.storage.local_filesystem import LocalFilesystemStorage
 
 
 _SAFE_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
+
+
+def storage_backend_for_root(
+    root: Path,
+    storage: StorageBackend | None = None,
+) -> tuple[StorageBackend, StorageLocation]:
+    """Return an injected backend or the compatible local default."""
+
+    if storage is None:
+        backend = LocalFilesystemStorage(root)
+        return backend, backend.root
+    return storage, storage.location(str(root))
 
 
 def validate_identifier(value: str, field_name: str) -> str:
