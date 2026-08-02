@@ -1,0 +1,11 @@
+flowchart LR
+  I[(DFS: prediction_detail.csv)] --> F[InputFormat + splits]
+  F --> M[Mapper D: TP/FP/TN/FN + service + segment keys]
+  M --> RAM[Bounded RAM buffer]
+  RAM --> P[Partition by metric/dimension]
+  P --> C[Combiner: associative counts]
+  C --> R[(Sorted spill / shuffle regions)]
+  R --> RED[Reducers D1-D3: aggregate iterator]
+  RED --> D4[Reducer D4: reconcile final report]
+  D4 --> O[(DFS: evaluation/statistics/final report/_SUCCESS)]
+  J[Job coordinator] -. runs D1-D3 in parallel .-> M

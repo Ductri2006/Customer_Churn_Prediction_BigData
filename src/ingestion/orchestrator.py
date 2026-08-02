@@ -97,8 +97,18 @@ def ingest_csv(
             )
     elif inspection.label_mode == "UNLABELED":
         if model_artifact is None:
-            result["status"] = "READY_FOR_PREDICTION"
-            return result
+            active = ModelRegistry(output_root / "models").resolve_active()
+            if active is None:
+                result["status"] = "READY_FOR_PREDICTION"
+                return result
+            active_version = str(active["modelVersion"])
+            model_artifact = (
+                output_root
+                / "models"
+                / "versions"
+                / active_version
+                / "churn_pipeline.joblib"
+            )
         _, metadata = load_model_artifact(model_artifact)
         model_version = str(metadata["modelVersion"])
         run_module_c(

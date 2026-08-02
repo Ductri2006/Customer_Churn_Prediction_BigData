@@ -1,63 +1,56 @@
-# Kiến trúc phần công việc của Huy
+# Concept 1 architecture
 
-## Ranh giới trách nhiệm
+## Storage-neutral system
 
-Module B sở hữu model contract. Module C sở hữu prediction contract. Module A chỉ cần bàn giao CSV sạch đúng schema; Module D chỉ đọc output đã publish của Module C.
-
-Luồng chính:
-
-```text
-Module A TRAIN
-  → B1 feature preparation
-  → B2 Logistic Regression
-  → B3 evaluation + threshold
-  → B4 versioned artifact
-  → C1 batch scoring
-  → C2 classify + risk
-  → C3 reconcile + publish
-  → Module D
+```mermaid
+flowchart LR
+  CSV[New CSV] --> Inspect[Schema inspection]
+  Inspect -->|Unlabeled| Predict[Prediction only]
+  Inspect -->|Real Churn labels| Candidate[Batch candidate training]
+  Candidate --> Gate{Quality gate}
+  Gate -->|Pass| Promote[Append PROMOTED event]
+  Gate -->|Fail| Reject[Append REJECTED event]
+  Promote --> Predict
+  Reject --> Active[Keep previous active model]
+  Active --> Predict
+  Predict --> Report[Module D reporting]
+  DFS[(StorageBackend)] --- CSV
+  DFS --- Report
 ```
 
-## Module B
+`StorageBackend` has two implementations:
 
-`ColumnTransformer` chọn cột theo tên contract, vì vậy việc đổi thứ tự cột đầu vào không đổi feature order nội bộ. Numeric sử dụng median imputation và standardization. Categorical sử dụng most-frequent imputation và `OneHotEncoder(handle_unknown="ignore")`.
+- `LocalFilesystemStorage`: single-machine backend simulating the DFS contract
+  for a lightweight demo. It is not a real DFS.
+- `HdfsStorage`: optional real HDFS backend using `hdfs dfs`.
 
-Preprocessing và classifier nằm trong cùng một fitted `Pipeline`, được ghi trực tiếp vào artifact. Module C không có code fit.
+## Local Concept 1 execution
 
-Threshold là metadata của model, không phải hằng số của Module C. Risk thresholds là quy tắc prediction contract độc lập:
+```mermaid
+flowchart LR
+  S[(Storage)] --> IF[InputFormat / iterator]
+  IF --> M1[Mapper 1]
+  IF --> M2[Mapper 2]
+  M1 --> R1[Bounded RAM]
+  M2 --> R2[Bounded RAM]
+  R1 --> PC[Partition + optional Combiner]
+  R2 --> PC
+  PC --> SP[(Sorted spill regions)]
+  SP --> MG[Stable merge / grouped iterator]
+  MG --> RD[Streaming Reducer]
+  RD --> O[(Storage + _SUCCESS)]
+```
 
-- `HIGH`: probability `>= 0.70`
-- `MEDIUM`: `0.40 <= probability < 0.70`
-- `LOW`: probability `< 0.40`
+The RAM buffer is capped by both record and byte count. It is temporary map
+output, not the final storage layer. Hadoop mode keeps Hadoop's native sort,
+spill and shuffle.
 
-## Module C
+## Automated learning contract
 
-### JT-C1
+This is batch retraining, not online learning. Real labeled rows are split
+deterministically and stratified into 56% training, 14% validation, 10%
+promotion evaluation and 20% final test. Validation selects the model
+threshold; only promotion evaluation controls promotion; final test is report
+only. A run pins one `modelVersion` before prediction begins.
 
-Input schema được kiểm tra trước khi lặp qua rows. Artifact type, format, feature schema và optional expected model version cũng được kiểm tra trước. Lỗi cấp row như numeric không hợp lệ hoặc `customerID` rỗng được ghi rejected. Duplicate ID giữ occurrence đầu và reject các occurrence sau.
-
-### JT-C2
-
-Mỗi scored row tạo:
-
-- một detail record;
-- một `RESULT` counter;
-- một `RISK` counter.
-
-Combiner cộng local counters. Logical partition mapping là `RESULT → R0`, `RISK → R1`, `DETAIL → R2`.
-
-### JT-C3
-
-C3 nhận manifest của C1 và C2 theo cùng `runId`/`modelVersion`/threshold. Reducer kiểm tra ba bất biến trước khi tạo summary. Orchestrator chạy toàn bộ chuỗi trong staging directory và rename directory để publish atomically.
-
-## Ghi chú Hadoop
-
-Tên JT-C1…C3 là logical MapReduce jobs, không phải ba JobTracker daemon vật
-lý. Mapper, combiner, partitioner và reducer được chạy trong YARN containers
-qua Hadoop Streaming; postprocess chỉ đóng gói kết quả và publish atomic lên
-HDFS. `ChurnPartitioner.java` ánh xạ `RESULT → R0`, `RISK → R1`,
-`DETAIL → R2`; `SCORED` được hash ổn định theo `customerID`.
-
-Entrypoint chính là `scripts/run_concept1.ps1` (Hadoop-only), hoặc các wrapper
-`scripts/hadoop/run_module_a.ps1`, `run_module_bc.ps1` và `run_module_d.ps1`.
-Không dùng các script publish/fetch local cũ để thay thế MapReduce.
+Detailed module diagrams are in `docs/diagrams/`.

@@ -1,0 +1,11 @@
+flowchart LR
+  I[(DFS: batch CSV + pinned model)] --> F[InputFormat + splits]
+  F --> M[Mapper C1...Cn: load model once/worker + predict_proba]
+  M --> RAM[Bounded RAM buffer]
+  RAM --> P[Partition SCORED / REJECTED / COUNTER]
+  P --> C[Combiner: counters only]
+  C --> R[(Sorted spill / shuffle regions)]
+  R --> RED[Reducers: deduplicate / classify / risk]
+  RED --> REC[Reconciliation: input = scored + rejected]
+  REC --> O[(DFS: prediction detail + summaries + _SUCCESS)]
+  J[Job coordinator] -. pins modelVersion .-> M

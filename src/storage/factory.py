@@ -5,6 +5,7 @@ from pathlib import Path
 
 from src.storage.base import StorageBackend
 from src.storage.local_filesystem import LocalFilesystemStorage
+from src.storage.hdfs import HdfsStorage
 
 
 def create_storage_backend(config_path: Path) -> StorageBackend:
@@ -14,6 +15,14 @@ def create_storage_backend(config_path: Path) -> StorageBackend:
         raise ValueError("Storage config must be a JSON object")
 
     backend = str(config.get("backend", "")).strip()
+    if backend == "hdfs":
+        hdfs_config = config.get("hdfs")
+        if not isinstance(hdfs_config, dict):
+            raise ValueError("hdfs config must be a JSON object")
+        root = hdfs_config.get("root")
+        if not isinstance(root, str) or not root.strip():
+            raise ValueError("hdfs.root must be a non-empty string")
+        return HdfsStorage(root)
     if backend != "local-filesystem":
         raise ValueError(f"Unsupported storage backend: {backend or '<missing>'}")
 

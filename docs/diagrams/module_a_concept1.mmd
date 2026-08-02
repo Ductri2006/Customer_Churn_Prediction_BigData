@@ -1,0 +1,12 @@
+flowchart LR
+  I[(DFS: immutable raw CSV)] --> F[InputFormat + splits]
+  F --> M1[Mapper A1...An: validate/normalize]
+  M1 --> RAM[Bounded RAM buffer]
+  RAM --> P[Partition by customerID/type]
+  P --> C[Combiner: error counters only]
+  C --> R[(Sorted spill / shuffle regions)]
+  R --> RED[Reducer: deduplicate + valid/rejected]
+  RED --> A2[Stable stratified split + quality reconciliation]
+  A2 --> O[(DFS: cleaned/splits/manifests/_SUCCESS)]
+  J[Job coordinator] -. assigns/monitors .-> M1
+  J -. commits .-> O

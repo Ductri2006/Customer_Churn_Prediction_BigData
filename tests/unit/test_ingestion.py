@@ -119,6 +119,34 @@ class IngestionTest(unittest.TestCase):
         with source.open("r", encoding="utf-8") as handle:
             self.assertNotIn("Churn", next(csv.reader(handle)))
 
+    def test_unlabeled_automatically_uses_active_registry_model(self) -> None:
+        source = self._write("unlabeled-active.csv", [_row("U2", labeled=False)], labeled=False)
+        output = self.root / "storage"
+        active_model = output / "models" / "versions" / "model-active" / "churn_pipeline.joblib"
+        active_model.parent.mkdir(parents=True)
+        active_model.write_bytes(b"placeholder")
+        (active_model.parent / "_SUCCESS").touch()
+        events = output / "models" / "registry" / "events" / "00000000000000000001-event"
+        events.mkdir(parents=True)
+        (events / "event.json").write_text(
+            '{"eventType":"PROMOTED","generation":1,"modelVersion":"model-active"}',
+            encoding="utf-8",
+        )
+        (events / "_SUCCESS").touch()
+        with (
+            patch(
+                "src.ingestion.orchestrator.load_model_artifact",
+                return_value=(object(), {"modelVersion": "model-active"}),
+            ),
+            patch("src.ingestion.orchestrator.run_module_c") as run_c,
+            patch("src.ingestion.orchestrator.run_module_d") as run_d,
+        ):
+            result = ingest_csv(source, output, ingest_id="ingest-active")
+        self.assertEqual(result["status"], "PREDICTED")
+        self.assertEqual(result["modelVersion"], "model-active")
+        self.assertEqual(run_c.call_args.args[1], active_model)
+        run_d.assert_called_once()
+
 
 if __name__ == "__main__":
     unittest.main()

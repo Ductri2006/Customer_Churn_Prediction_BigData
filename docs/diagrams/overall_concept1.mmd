@@ -1,0 +1,13 @@
+flowchart LR
+  C[Client: ingest CSV] --> J[Job coordinator]
+  J --> A[Module A: clean + split]
+  A --> B[Module B: train candidate]
+  B --> G{Quality gate}
+  G -->|Promote| C1[Module C: predict + risk]
+  G -->|Reject| P[Previous active model]
+  P --> C1
+  C1 --> D[Module D: evaluate + report]
+  S[(DFS / StorageBackend)] --- A
+  S --- B
+  S --- C1
+  S --- D

@@ -1,124 +1,86 @@
-# Customer Churn Prediction — Concept 1 Hadoop
+# Customer Churn Prediction - Concept 1, DFS-ready local demo
 
-Đồ án triển khai pipeline dự đoán khách hàng rời mạng theo Concept 1:
+The project implements the lecturer's Concept 1 flow:
 
-`CSV → HDFS → Module A → Module B → Module C → Module D`
+`Storage -> InputFormat -> Mapper -> bounded RAM -> Partition/Combine -> Spill/Region -> Reducer -> Storage`
 
-Toàn bộ pipeline runtime chạy bằng Hadoop Streaming trên HDFS/YARN. Không có
-chế độ chạy local cho pipeline; các driver Python trong `src/module_*/jobs/`
-chỉ là contract/unit-test helpers.
+The default demo does **not** require HDFS, Hadoop, YARN, Java or WSL.
+`LocalFilesystemStorage` is a single-machine backend that simulates the DFS
+storage contract for the demo; it is not a real distributed file system.
+`HdfsStorage` and the existing Hadoop Streaming launchers remain optional when
+a real cluster is available.
 
-## Các module
+## Main capabilities
 
-- **Module A:** JT-A1 validate/clean, JT-A2 tạo TRAIN/TEST deterministic, JT-A3
-  quality report.
-- **Module B:** train model trên Hadoop Streaming, đóng gói
-  `churn_pipeline.joblib`, manifest và metrics lên HDFS.
-- **Module C:** JT-C1 batch scoring, JT-C2 classify/risk, JT-C3 summary và
-  reconciliation. C1/C2 dùng Java `ChurnPartitioner` để phân luồng reducer.
-- **Module D:** JT-D1 evaluation, JT-D2 service statistics, JT-D3 segment
-  statistics và JT-D4 final report.
+- Module A validates, cleans and splits data.
+- Module B keeps the existing `ColumnTransformer + LogisticRegression` and
+  `artifactFormatVersion=1` contract.
+- Module C scores batches with one pinned model version and keeps all existing
+  prediction CSV/JSON contracts.
+- Module D evaluates labeled rows and creates service/segment reports; for an
+  unlabeled batch its evaluation is `N/A`.
+- Local MapReduce uses a bounded `maxRecords`/`maxBytes` RAM buffer, partitioned
+  spill files and iterator reducers. RAM is temporary, not durable storage.
+- A new labeled CSV automatically performs deterministic batch retraining,
+  quality-gated promotion and reporting. An unlabeled CSV is prediction-only.
+  Predicted labels are never used as `Churn` training labels.
+- The append-only registry supports candidate, promotion, rejection and
+  rollback events. Flask resolves a newly promoted model on the next request
+  without restart.
 
-Mỗi stage ghi vào thư mục staging riêng và chỉ rename sang output cuối sau khi
-đủ `_SUCCESS`. Run hoặc model version đã tồn tại sẽ bị từ chối ghi đè.
-
-## Chuẩn bị Hadoop trên WSL
-
-Môi trường được hỗ trợ là Ubuntu/WSL với Hadoop 3.3.6, Java 11 và SSH
-localhost không mật khẩu. Có thể dùng các script tự động:
-
-```powershell
-wsl.exe -d Ubuntu -- bash scripts/hadoop/configure_single_node.sh --initialize-if-empty
-wsl.exe -d Ubuntu -- bash scripts/hadoop/bootstrap_hadoop_python.sh
-```
-
-Các wrapper `run_module_*.ps1` tự gọi những script `.sh` này. Cấu hình dùng
-`fs.defaultFS=hdfs://localhost:9000` và
-`mapreduce.framework.name=yarn`; pipeline sẽ từ chối cấu hình `file:///`.
-
-## Chạy toàn bộ Concept 1
-
-Chạy từ PowerShell tại thư mục repository:
+## Install and test
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File scripts/run_concept1.ps1 `
-  -InputCsv data/WA_Fn-UseC_-Telco-Customer-Churn.csv `
-  -RunId concept1-final-7043 `
-  -TrainingRunId train-final-7043 `
-  -ModelVersion churn-final-7043-v1 `
-  -Distro Ubuntu `
-  -InitializeHdfsIfEmpty
+python -m venv .venv
+.\.venv\Scripts\python -m pip install -r requirements.txt
+.\.venv\Scripts\python -m unittest discover -s tests -v
 ```
 
-Lệnh trên tự khởi động/check HDFS và YARN, chạy A1–A3, B, C1–C3, D1–D4
-và kiểm tra reconciliation cuối cùng. Các output nằm trên HDFS:
-
-```text
-/customer-churn/runs/<RunId>/module-a
-/customer-churn/runs/<RunId>/module-c
-/customer-churn/runs/<RunId>/module-d
-/customer-churn/models/<ModelVersion>
-```
-
-Có thể chạy từng phần khi cần:
+## Local ingestion
 
 ```powershell
-.\scripts\hadoop\run_module_a.ps1 -InputCsv data/WA_Fn-UseC_-Telco-Customer-Churn.csv `
-  -RunId concept1-final-7043 -Distro Ubuntu
-.\scripts\hadoop\run_module_bc.ps1 -RunId concept1-final-7043 `
-  -TrainingRunId train-final-7043 -ModelVersion churn-final-7043-v1 -Distro Ubuntu
-.\scripts\hadoop\run_module_d.ps1 `
-  -InputHdfs /customer-churn/runs/concept1-final-7043/module-c `
-  -RunId concept1-final-7043 -ModelVersion churn-final-7043-v1 -Distro Ubuntu
+python -m src.ingestion.orchestrator `
+  --input data/WA_Fn-UseC_-Telco-Customer-Churn.csv `
+  --output-root .runtime `
+  --ingest-id ingest-001
 ```
 
-Kiểm chứng:
+With `Churn`, the command creates an immutable dataset version, trains a
+candidate, evaluates the quality gate, promotes/rejects it, then produces
+predictions and reports using the resolved active model. Without `Churn`, pass
+`--model <artifact>` for prediction-only processing; the CSV is never
+retrained.
 
-```bash
-bash scripts/hadoop/verify_concept1.sh \
-  --run-id concept1-final-7043 \
-  --model-version churn-final-7043-v1 \
-  --hdfs-root /customer-churn
-```
-
-Kết quả hợp lệ phải in `CONCEPT1_HADOOP_SUCCESS` cùng
-`inputRows = scoredRows + rejectedRows`.
-
-## Web dashboard và sơ đồ
-
-HDFS vẫn là source-of-truth. Nếu cần chạy web/MongoDB, chỉ fetch các file đã
-được commit trên HDFS bằng `scripts/hadoop/fetch_hdfs_path.ps1`, sau đó dùng
-`scripts/run_web.ps1` với bản model đã fetch; bước này không thay đổi pipeline
-MapReduce.
-
-Có thể thực hiện toàn bộ bước serving bằng một lệnh:
+## Web
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File scripts/run_serving_from_hdfs.ps1 `
-  -RunId concept1-final-7043 `
-  -ModelVersion churn-final-7043-v1 `
-  -MongoUri mongodb://127.0.0.1:27017 `
-  -Database customer_churn `
-  -Distro Ubuntu
+$env:INGEST_OUTPUT_ROOT = ".runtime"
+$env:MODELS_ROOT = ".runtime/models"
+python -m src.serving.app
 ```
 
-Script kiểm tra/khởi động MongoDB, fetch output đã commit từ HDFS, upsert vào
-MongoDB và mở web tại `http://127.0.0.1:5000`. Nếu Windows service không thể
-khởi động do thiếu quyền Administrator, script chạy user-mode `mongod` với dữ
-liệu tại `.runtime/mongodb` và giới hạn WiredTiger cache 256 MB.
+- `POST /api/ingest`: synchronous multipart CSV ingestion (`file`, `ingestId`)
+- `POST /api/predict`: single-customer prediction
+- Existing dashboard/search/run endpoints are unchanged.
 
-Thêm `-NoWeb` nếu chỉ cần fetch và import MongoDB, không mở Flask server.
+## Optional real HDFS
+
+Use `config/storage.hdfs.example.json` with the `HdfsStorage` adapter, or keep
+using `scripts/run_concept1.ps1` and `scripts/hadoop/*`. The adapter never turns
+an `hdfs://` URI into `pathlib.Path`; it uses `hdfs dfs` for staging,
+`_SUCCESS`, immutable publish and cleanup.
+
+The installed Hadoop CLI reports `fs.defaultFS=file:///`, so no distributed
+NameNode/DataNode cluster is available. Real distributed HDFS integration is
+`NOT RUN - cluster unavailable`; the HDFS command contract is covered by tests.
+
+## Documentation
 
 - [Architecture](docs/architecture.md)
-- [Model contract](docs/contracts/model_contract.md)
-- [Prediction contract](docs/contracts/prediction_contract.md)
-- [Hướng dẫn WSL/Hadoop](docs/hadoop_wsl_setup_vi.md)
-
-## Kiểm thử
-
-```powershell
-python -m unittest discover -s tests -v
-```
-
-Các test protocol kiểm tra mapper/combiner/reducer; kiểm thử tích hợp Hadoop
-được chạy trực tiếp bằng các script WSL ở trên.
+- [Storage backends](docs/storage_backends.md)
+- [Local RAM buffer](docs/local_ram_buffer.md)
+- [Ingestion routing](docs/ingestion.md)
+- [Model registry and quality gate](docs/model_registry.md)
+- [Hadoop memory settings](docs/hadoop_memory.md)
+- [Deployment](docs/deployment.md)
+- [Concept 1 module diagrams](docs/diagrams)

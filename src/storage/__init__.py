@@ -9,9 +9,11 @@ from src.storage.base import (
     StoragePublishError,
 )
 from src.storage.local_filesystem import LocalFilesystemStorage
+from src.storage.hdfs import HdfsStorage
 
 __all__ = [
     "LocalFilesystemStorage",
+    "HdfsStorage",
     "PublishPolicy",
     "StagingArea",
     "StorageBackend",

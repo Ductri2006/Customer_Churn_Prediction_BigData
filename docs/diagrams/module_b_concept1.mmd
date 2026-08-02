@@ -1,0 +1,12 @@
+flowchart LR
+  I[(DFS: labeled dataset)] --> F[InputFormat + training splits]
+  F --> M[Mapper B: parse real labels/features]
+  M --> RAM[Bounded RAM sort buffer]
+  RAM --> P[Partition key TRAIN]
+  P --> R[(Spill / shuffle region)]
+  R --> RED[Single Reducer: fit LogisticRegression]
+  RED --> V[Validation: choose threshold]
+  V --> E[Promotion evaluation: quality gate]
+  E --> O[(DFS: immutable candidate + metrics + _SUCCESS)]
+  O --> EVT[Append PROMOTED or REJECTED event]
+  J[Job coordinator] -. assigns/monitors .-> M

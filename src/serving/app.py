@@ -3,6 +3,7 @@ from __future__ import annotations
 import csv
 import io
 import os
+import tempfile
 from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
@@ -14,6 +15,8 @@ from werkzeug.utils import secure_filename
 from src.common.constants import PREDICTION_DETAIL_COLUMNS
 from src.serving.mongo_repository import PyMongoRepository, Repository
 from src.serving.prediction_service import PredictionService, PredictionValidationError
+from src.serving.model_provider import ActiveModelProvider
+from src.ingestion.orchestrator import ingest_csv
 
 
 _CSV_FORMULA_PREFIXES = ("=", "+", "-", "@")
@@ -67,12 +70,15 @@ def create_app(
     repository: Repository | None = None,
     prediction_service: PredictionService | None = None,
     config: Mapping[str, Any] | None = None,
+    model_provider: ActiveModelProvider | None = None,
 ) -> Flask:
     """Tao Flask app va co gang khoi tao phu thuoc tuy chon mot cach an toan."""
 
     app = Flask(__name__)
     app.config.from_mapping(
         MODEL_PATH=os.environ.get("MODEL_PATH", ""),
+        MODELS_ROOT=os.environ.get("MODELS_ROOT", ""),
+        INGEST_OUTPUT_ROOT=os.environ.get("INGEST_OUTPUT_ROOT", ".runtime"),
     )
     if config:
         app.config.update(config)
@@ -90,8 +96,15 @@ def create_app(
             app.logger.warning("Khong khoi tao duoc MongoDB repository: %s", error)
 
     active_prediction_service = prediction_service
+    active_model_provider = model_provider
     model_path = str(app.config.get("MODEL_PATH", "")).strip()
-    if active_prediction_service is None and model_path:
+    models_root = str(app.config.get("MODELS_ROOT", "")).strip()
+    if active_prediction_service is None and active_model_provider is None and models_root:
+        active_model_provider = ActiveModelProvider(
+            Path(models_root),
+            fallback_model=Path(model_path) if model_path else None,
+        )
+    elif active_prediction_service is None and model_path:
         try:
             active_prediction_service = PredictionService.from_artifact(Path(model_path))
         except Exception as error:  # A missing model must not stop HTML pages.
@@ -100,6 +113,7 @@ def create_app(
 
     app.extensions["repository"] = active_repository
     app.extensions["prediction_service"] = active_prediction_service
+    app.extensions["model_provider"] = active_model_provider
     app.extensions["initialization_errors"] = initialization_errors
 
     @app.errorhandler(404)
@@ -144,7 +158,12 @@ def create_app(
                 "Body phai la mot JSON object",
                 400,
             )
-        if active_prediction_service is None:
+        request_prediction_service = (
+            active_model_provider.resolve()
+            if active_model_provider is not None
+            else active_prediction_service
+        )
+        if request_prediction_service is None:
             return api_error(
                 "MODEL_UNAVAILABLE",
                 "Prediction service chua san sang",
@@ -157,7 +176,7 @@ def create_app(
                 503,
             )
         try:
-            prediction = active_prediction_service.predict(payload, source="FORM")
+            prediction = request_prediction_service.predict(payload, source="FORM")
         except PredictionValidationError as error:
             return api_error(
                 "VALIDATION_ERROR",
@@ -168,6 +187,33 @@ def create_app(
         active_repository.save_web_prediction(prediction)
         saved = active_repository.get_web_prediction(str(prediction["requestId"]))
         return jsonify(prediction if saved is None else saved), 201
+
+    @app.post("/api/ingest")
+    def ingest() -> Response | tuple[Response, int]:
+        uploaded = request.files.get("file")
+        if uploaded is None or not uploaded.filename:
+            return api_error("VALIDATION_ERROR", "Can gui file CSV trong field 'file'", 400)
+        filename = secure_filename(uploaded.filename)
+        if not filename.lower().endswith(".csv"):
+            return api_error("VALIDATION_ERROR", "Chi chap nhan file .csv", 400)
+        ingest_id = str(request.form.get("ingestId") or "").strip()
+        if not ingest_id:
+            return api_error("VALIDATION_ERROR", "ingestId la bat buoc", 400)
+        output_root = Path(str(app.config["INGEST_OUTPUT_ROOT"])).resolve()
+        try:
+            with tempfile.TemporaryDirectory(prefix="churn-ingest-") as temporary:
+                input_path = Path(temporary) / filename
+                uploaded.save(input_path)
+                result = ingest_csv(
+                    input_path,
+                    output_root,
+                    ingest_id=ingest_id,
+                )
+        except FileExistsError as error:
+            return api_error("ALREADY_EXISTS", str(error), 409)
+        except (TypeError, ValueError) as error:
+            return api_error("VALIDATION_ERROR", str(error), 400)
+        return jsonify(result), 201
 
     @app.get("/api/runs")
     def runs() -> Response:
