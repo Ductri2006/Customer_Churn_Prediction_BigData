@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import csv
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -143,6 +144,33 @@ class ModelPromotionTest(unittest.TestCase):
         self.assertTrue(Path(result["predictionPath"]).is_file())
         self.assertTrue(Path(result["reportPath"]).is_file())
         self.assertTrue((output / "models" / "registry" / "events").is_dir())
+        self.assertTrue(Path(result["moduleAPath"]).is_dir())
+        self.assertTrue(Path(result["trainingPath"]).is_file())
+        self.assertTrue(Path(result["finalTestPath"]).is_file())
+        self.assertFalse((output / "runs" / "auto-1" / "module-a" / "stage").exists())
+        self.assertFalse((output / "runs" / "auto-1" / "module-c" / "stage").exists())
+
+        model_manifest = json.loads(
+            (
+                output
+                / "models"
+                / "versions"
+                / str(result["candidateModelVersion"])
+                / "model_manifest.json"
+            ).read_text(encoding="utf-8")
+        )
+        split_manifest = model_manifest["splitManifest"]
+        self.assertEqual(split_manifest["source"], "MODULE_A_TRAIN_TEST")
+        self.assertEqual(split_manifest["ratios"], {
+            "training": 0.56,
+            "validation": 0.14,
+            "promotionEvaluation": 0.10,
+            "finalTest": 0.20,
+        })
+        self.assertEqual(
+            sum(split_manifest["rows"].values()),
+            600,
+        )
 
 
 if __name__ == "__main__":

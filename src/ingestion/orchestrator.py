@@ -12,6 +12,7 @@ from src.ingestion.dataset_registry import publish_dataset
 from src.ingestion.duplicate_policy import find_historical_collisions
 from src.ingestion.manifests import build_ingest_manifest
 from src.ingestion.schema_inspector import inspect_csv
+from src.module_a.run import run_module_a
 from src.module_c.run import run_module_c
 from src.module_d.run import run_module_d
 from src.module_b.model_registry import ModelRegistry
@@ -57,9 +58,21 @@ def ingest_csv(
         "candidateStatus": "PENDING" if inspection.label_mode == "LABELED" else "NOT_APPLICABLE",
     }
     if inspection.label_mode == "LABELED" and auto_retrain:
-        candidate = train_candidate(
+        module_a = run_module_a(
             input_csv,
+            output_root / "runs",
+            run_id=ingest_id,
+            test_percentage=20,
+            storage=storage,
+        )
+        module_a_root = output_root / "runs" / ingest_id / "module-a"
+        training_path = module_a_root / "train" / "train.csv"
+        final_test_path = module_a_root / "test" / "test.csv"
+        prediction_input = module_a_root / "valid" / "valid.csv"
+        candidate = train_candidate(
+            training_path,
             output_root / "models",
+            final_test_csv=final_test_path,
             dataset_version=version,
             training_run_id=ingest_id,
         )
@@ -70,6 +83,9 @@ def ingest_csv(
             candidateModelVersion=candidate["modelVersion"],
             promotionStatus=candidate["candidateStatus"],
             qualityGate=candidate["qualityGate"],
+            moduleAPath=module_a["publishedModulePath"],
+            trainingPath=str(training_path),
+            finalTestPath=str(final_test_path),
         )
         active_version = candidate["activeModelVersion"]
         if active_version:
@@ -77,7 +93,7 @@ def ingest_csv(
                 output_root / "models" / "versions" / active_version / "churn_pipeline.joblib"
             )
             run_module_c(
-                input_csv,
+                prediction_input,
                 active_model,
                 output_root / "runs",
                 run_id=ingest_id,

@@ -4,7 +4,9 @@ import hashlib
 import shutil
 import tempfile
 import uuid
+from collections import deque
 from collections.abc import Callable, Iterable, Iterator
+from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import dataclass
 from itertools import groupby
 from pathlib import Path
@@ -50,44 +52,78 @@ def run_local_mapreduce(
     job_directory = spill_root / f"local-mapreduce-{uuid.uuid4().hex}"
     job_directory.mkdir()
     counters = LocalMapReduceCounters(
+        mapper_task_records={
+            task: 0 for task in range(actual_config.mapper_task_count)
+        },
         partition_records={
             partition: 0 for partition in range(actual_config.partition_count)
         }
     )
-    buffer = BoundedMapOutputBuffer(
-        actual_config,
-        job_directory,
-        counters,
-        combiner=combiner,
-    )
+    buffers = [
+        BoundedMapOutputBuffer(
+            actual_config,
+            job_directory / f"map-task-{task:05d}",
+            counters,
+            combiner=combiner,
+        )
+        for task in range(actual_config.mapper_task_count)
+    ]
     sequence = 0
+
+    def map_source(source: Any) -> list[tuple[str, Any]]:
+        return list(mapper(source))
+
+    def collect_map_output(
+        task: int,
+        future: Future[list[tuple[str, Any]]],
+    ) -> None:
+        nonlocal sequence
+        counters.input_records += 1
+        counters.mapper_task_records[task] += 1
+        for key, value in future.result():
+            normalized_key = str(key)
+            partition = partitioner(
+                normalized_key, actual_config.partition_count
+            )
+            if not 0 <= partition < actual_config.partition_count:
+                raise ValueError(
+                    f"partitioner returned {partition}; expected range "
+                    f"0..{actual_config.partition_count - 1}"
+                )
+            counters.map_output_records += 1
+            counters.partition_records[partition] += 1
+            buffers[task].add(
+                SpillRecord(
+                    key=normalized_key,
+                    value=value,
+                    sequence=sequence,
+                    partition=partition,
+                )
+            )
+            sequence += 1
+
     try:
-        for source in input_records:
-            counters.input_records += 1
-            for key, value in mapper(source):
-                normalized_key = str(key)
-                partition = partitioner(
-                    normalized_key, actual_config.partition_count
-                )
-                if not 0 <= partition < actual_config.partition_count:
-                    raise ValueError(
-                        f"partitioner returned {partition}; expected range "
-                        f"0..{actual_config.partition_count - 1}"
-                    )
-                counters.map_output_records += 1
-                counters.partition_records[partition] += 1
-                buffer.add(
-                    SpillRecord(
-                        key=normalized_key,
-                        value=value,
-                        sequence=sequence,
-                        partition=partition,
-                    )
-                )
-                sequence += 1
-        buffer.flush()
+        pending: deque[tuple[int, Future[list[tuple[str, Any]]]]] = deque()
+        pending_limit = actual_config.mapper_task_count * 2
+        with ThreadPoolExecutor(
+            max_workers=actual_config.mapper_task_count,
+            thread_name_prefix="map-task",
+        ) as pool:
+            for input_index, source in enumerate(input_records):
+                task = input_index % actual_config.mapper_task_count
+                pending.append((task, pool.submit(map_source, source)))
+                if len(pending) >= pending_limit:
+                    collect_map_output(*pending.popleft())
+            while pending:
+                collect_map_output(*pending.popleft())
+        for buffer in buffers:
+            buffer.flush()
         for partition in range(actual_config.partition_count):
-            merged = merge_spills(buffer.spills[partition])
+            merged = merge_spills(
+                path
+                for buffer in buffers
+                for path in buffer.spills[partition]
+            )
             try:
                 for key, group in groupby(merged, key=lambda item: item.key):
                     counters.reducer_input_groups += 1

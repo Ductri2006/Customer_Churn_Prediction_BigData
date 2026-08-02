@@ -79,8 +79,9 @@ def run_module_a(
             run_id=run_id,
         )
 
-        # Stage giu output MapReduce goc; cac thu muc con ben duoi la ban
-        # publish co ten ro rang de Module B/C va nguoi moi hoc de su dung.
+        # Cac thu muc con ben duoi la hop dong DFS ben vung. Thu muc stage
+        # chi phuc vu trao doi noi bo giua A1 -> A2 -> A3 va se bi xoa truoc
+        # khi publish de khong tao them ban sao sau moi logical job.
         _copy_file(a1_dir / "valid.csv", staging / "valid" / "valid.csv")
         _copy_file(
             a1_dir / "rejected.csv", staging / "rejected" / "rejected.csv"
@@ -120,6 +121,7 @@ def run_module_a(
         write_json_atomic(
             staging / "manifests" / "module_a_manifest.json", summary
         )
+        shutil.rmtree(stage_root)
         backend.mark_success(staging_area)
         published = backend.publish(staging_area, destination)
     except BaseException:

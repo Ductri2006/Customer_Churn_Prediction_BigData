@@ -10,15 +10,18 @@ biến. Dữ liệu bền vững nằm trong thư mục DFS; RAM chỉ giữ map
 
 ## Main capabilities
 
-- Module A validates, cleans and splits data.
+- Module A validates/cleans, then owns the deterministic 80% TRAIN / 20% final
+  TEST boundary.
 - Module B keeps the existing `ColumnTransformer + LogisticRegression` and
   `artifactFormatVersion=1` contract.
 - Module C scores batches with one pinned model version and keeps all existing
   prediction CSV/JSON contracts.
 - Module D evaluates labeled rows and creates service/segment reports; for an
   unlabeled batch its evaluation is `N/A`.
-- Local MapReduce uses a bounded `maxRecords`/`maxBytes` RAM buffer, partitioned
-  spill files and iterator reducers. RAM is temporary, not durable storage.
+- Local MapReduce uses three real concurrent mapper tasks (M1/M2/M3), one
+  bounded `maxRecords`/`maxBytes` RAM buffer per task, partitioned spill regions
+  and iterator reducers. RAM and spill regions are temporary, not durable
+  storage.
 - A new labeled CSV automatically performs deterministic batch retraining,
   quality-gated promotion and reporting. An unlabeled CSV is prediction-only.
   Predicted labels are never used as `Churn` training labels.
@@ -43,11 +46,12 @@ python -m src.ingestion.orchestrator `
   --ingest-id ingest-001
 ```
 
-With `Churn`, the command creates an immutable dataset version, trains a
-candidate, evaluates the quality gate, promotes/rejects it, then produces
-predictions and reports using the resolved active model. Without `Churn`, the
-active registry model is selected automatically; `--model <artifact>` can still
-pin an explicit artifact. Unlabeled CSV data is never retrained.
+With `Churn`, the exact sequence is `Module A -> Module B -> Module C -> Module
+D`: create an immutable dataset version; validate/clean and split in A; train,
+evaluate and promote/reject in B; predict with the resolved active model in C;
+then publish reports in D. Without `Churn`, the exact sequence is `Module C ->
+Module D` with the active registry model. `--model <artifact>` can still pin an
+explicit artifact. Unlabeled CSV data is never retrained.
 
 Có thể chạy cùng luồng bằng PowerShell:
 

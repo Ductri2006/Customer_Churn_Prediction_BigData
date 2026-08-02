@@ -17,6 +17,7 @@ class LocalMapReduceTest(unittest.TestCase):
         max_bytes: int = 4096,
         partitions: int = 2,
         combiner_enabled: bool = False,
+        mapper_tasks: int = 3,
         reducer=None,
     ) -> tuple[list[tuple[str, int]], dict[str, object], Path]:
         temporary = tempfile.TemporaryDirectory()
@@ -51,6 +52,7 @@ class LocalMapReduceTest(unittest.TestCase):
                 max_records=max_records,
                 max_bytes=max_bytes,
                 spill_directory=spill_root,
+                mapper_task_count=mapper_tasks,
                 partition_count=partitions,
                 combiner_enabled=combiner_enabled,
             ),
@@ -102,6 +104,13 @@ class LocalMapReduceTest(unittest.TestCase):
         self.assertEqual(counters["reducerOutputRecords"], 2)
         self.assertGreater(counters["combineInputRecords"], 0)
         self.assertGreater(counters["combineOutputRecords"], 0)
+        self.assertEqual(counters["mapperTasks"], 3)
+        self.assertEqual(sum(counters["mapperTaskRecords"].values()), 4)
+        self.assertEqual(counters["mapperTaskRecords"], {"0": 2, "1": 1, "2": 1})
+
+    def test_mapper_task_count_must_be_positive(self) -> None:
+        with self.assertRaisesRegex(ValueError, "mapper_task_count"):
+            LocalMapReduceConfig(mapper_task_count=0)
 
     def test_small_and_large_buffers_produce_identical_output(self) -> None:
         records = [(str(index % 7), index) for index in range(100)]

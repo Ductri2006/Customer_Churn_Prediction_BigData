@@ -3,9 +3,12 @@
 Labeled CSV ingestion performs deterministic **batch retraining**. It is not
 online learning and never trains from predicted or pseudo labels.
 
-Within each real `Churn` class, rows are sorted by a stable hash of
-`seed + customerID`, then sliced into 56% training, 14% validation, 10%
-promotion evaluation and 20% final test. Training fits the existing
+Module A first fixes the final test boundary with
+`SHA256(customerID) % 100`: about 80% TRAIN and 20% final TEST. Within each real
+`Churn` class of Module A's TRAIN file, Module B sorts by a stable hash of
+`seed + customerID`, then slices 70%/17.5%/12.5%. The project-wide target is
+therefore 56% training, 14% validation, 10% promotion evaluation and 20% final
+test. Training fits the existing
 `ColumnTransformer + LogisticRegression`; validation selects the threshold;
 promotion evaluation alone drives the quality gate; final test is reporting
 only.

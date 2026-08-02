@@ -41,6 +41,24 @@ class ModuleALocalIntegrationTest(unittest.TestCase):
             self.assertTrue(
                 (module_root / "quality" / "cleaning_report.json").exists()
             )
+            self.assertFalse((module_root / "stage").exists())
+
+            a1_manifest = json.loads(
+                (module_root / "manifests" / "a1_manifest.json").read_text(
+                    encoding="utf-8"
+                )
+            )
+            a2_manifest = json.loads(
+                (module_root / "manifests" / "a2_manifest.json").read_text(
+                    encoding="utf-8"
+                )
+            )
+            self.assertEqual(
+                a1_manifest["localMapReduceCounters"]["mapperTasks"], 3
+            )
+            self.assertEqual(
+                a2_manifest["localMapReduceCounters"]["mapperTasks"], 3
+            )
 
             persisted = json.loads(
                 (module_root / "quality" / "cleaning_report.json").read_text(

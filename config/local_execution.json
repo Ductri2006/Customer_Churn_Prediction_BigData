@@ -2,6 +2,7 @@
   "maxRecords": 2048,
   "maxBytes": 8388608,
   "spillDirectory": null,
+  "mapperTaskCount": 3,
   "partitionCount": 1,
   "combinerEnabled": true
 }

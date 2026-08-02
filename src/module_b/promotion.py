@@ -17,7 +17,11 @@ from src.common.contracts import require_columns
 from src.common.io_utils import read_json, write_json_atomic
 from src.common.model_artifact import save_model_artifact
 from src.common.time_utils import compact_utc_timestamp, utc_now_iso
-from src.module_b.evaluation import deterministic_stratified_split, prepare_features
+from src.module_b.evaluation import (
+    deterministic_stratified_split,
+    prepare_features,
+    split_module_a_training,
+)
 from src.module_b.model_registry import ModelRegistry
 from src.module_b.quality_gates import QualityGateConfig, evaluate_quality_gate
 from src.module_b.training.pipeline import build_training_pipeline, calculate_metrics, choose_threshold, normalize_target
@@ -33,22 +37,39 @@ def train_candidate(
     input_csv: Path,
     models_root: Path,
     *,
+    final_test_csv: Path | None = None,
     dataset_version: str,
     training_run_id: str,
     seed: str = "customer-churn-v1",
     model_version: str | None = None,
     gate_config: QualityGateConfig | None = None,
 ) -> dict[str, Any]:
-    frame = pd.read_csv(input_csv, dtype=str, keep_default_na=False)
-    require_columns(frame.columns, TRAINING_COLUMNS, "Labeled dataset")
-    if frame.empty:
-        raise ValueError("labeled dataset contains no rows")
-    y_all = normalize_target(frame[TARGET_COLUMN])
-    if len(np.unique(y_all)) != 2:
-        raise ValueError("candidate training requires both Churn classes")
-    canonical = frame.copy()
-    canonical[TARGET_COLUMN] = np.where(y_all == 1, "Yes", "No")
-    splits, split_manifest = deterministic_stratified_split(canonical, seed=seed)
+    def read_canonical(path: Path, label: str) -> pd.DataFrame:
+        source = pd.read_csv(path, dtype=str, keep_default_na=False)
+        require_columns(source.columns, TRAINING_COLUMNS, label)
+        if source.empty:
+            raise ValueError(f"{label} contains no rows")
+        normalized = normalize_target(source[TARGET_COLUMN])
+        if len(np.unique(normalized)) != 2:
+            raise ValueError(f"{label} requires both Churn classes")
+        canonical_source = source.copy()
+        canonical_source[TARGET_COLUMN] = np.where(normalized == 1, "Yes", "No")
+        return canonical_source
+
+    canonical = read_canonical(input_csv, "Labeled training dataset")
+    if final_test_csv is None:
+        splits, split_manifest = deterministic_stratified_split(
+            canonical, seed=seed
+        )
+    else:
+        canonical_final_test = read_canonical(
+            final_test_csv, "Module A final test dataset"
+        )
+        splits, split_manifest = split_module_a_training(
+            canonical,
+            canonical_final_test,
+            seed=seed,
+        )
     for name, split in splits.items():
         if split.empty or len(set(split[TARGET_COLUMN])) != 2:
             raise ValueError(f"{name} split must contain both Churn classes")
@@ -101,6 +122,9 @@ def train_candidate(
         "trainedAt": created_at,
         "trainingRunId": training_run_id,
         "trainingInput": str(input_csv.resolve()),
+        "finalTestInput": (
+            str(final_test_csv.resolve()) if final_test_csv is not None else None
+        ),
         "trainingRows": len(training_x),
         "validationRows": len(validation_x),
         "metrics": validation_metrics,
@@ -137,4 +161,5 @@ def train_candidate(
         "metrics": {"validation": validation_metrics, "promotionEvaluation": promotion_metrics, "finalTest": final_metrics},
         "activeModelVersion": (registry.resolve_active() or {}).get("modelVersion"),
         "modelPath": str(model_dir / "churn_pipeline.joblib"),
+        "splitManifest": split_manifest,
     }

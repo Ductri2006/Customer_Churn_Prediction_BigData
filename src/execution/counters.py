@@ -12,6 +12,7 @@ class LocalMapReduceCounters:
     buffered_bytes: int = 0
     flush_count: int = 0
     spill_count: int = 0
+    mapper_task_records: dict[int, int] = field(default_factory=dict)
     partition_records: dict[int, int] = field(default_factory=dict)
     combine_input_records: int = 0
     combine_output_records: int = 0
@@ -26,6 +27,10 @@ class LocalMapReduceCounters:
             "bufferedBytes": self.buffered_bytes,
             "flushCount": self.flush_count,
             "spillCount": self.spill_count,
+            "mapperTasks": len(self.mapper_task_records),
+            "mapperTaskRecords": {
+                str(key): value for key, value in sorted(self.mapper_task_records.items())
+            },
             "partitionRecords": {
                 str(key): value for key, value in sorted(self.partition_records.items())
             },

@@ -11,6 +11,7 @@ class LocalMapReduceConfig:
     max_records: int = 2048
     max_bytes: int = 8 * 1024 * 1024
     spill_directory: Path | None = None
+    mapper_task_count: int = 3
     partition_count: int = 1
     combiner_enabled: bool = True
 
@@ -19,5 +20,7 @@ class LocalMapReduceConfig:
             raise ValueError("max_records must be at least 1")
         if self.max_bytes < 1:
             raise ValueError("max_bytes must be at least 1")
+        if self.mapper_task_count < 1:
+            raise ValueError("mapper_task_count must be at least 1")
         if self.partition_count < 1:
             raise ValueError("partition_count must be at least 1")

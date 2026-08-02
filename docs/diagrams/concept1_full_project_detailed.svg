@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="3000" height="1900" viewBox="0 0 3000 1900" role="img" aria-labelledby="title desc">
   <title id="title">Concept 1 - Customer Churn Prediction complete DFS-local architecture</title>
-  <desc id="desc">A detailed project diagram following the reference Concept 1 layout: client and job coordinator on top, DFS inputs and splits on the left, three parallel mapper task trackers with bounded RAM and temporary regions in the center, training and analytics reducer task trackers on the right, and consolidated DFS outputs.</desc>
+  <desc id="desc">The as-built Concept 1 project flow: a client submits a CSV to the coordinator, three real concurrent mapper tasks use bounded RAM and temporary partition regions, labeled data runs Module A then B before the active model drives Module C then D, and only consolidated artifacts are published to local DFS.</desc>
   <defs>
     <marker id="arrow" markerWidth="12" markerHeight="12" refX="10" refY="5" orient="auto" markerUnits="strokeWidth">
       <path d="M0,0 L10,5 L0,10 z" fill="#263b50"/>
@@ -55,9 +55,9 @@
 
   <rect class="note" x="1540" y="195" width="670" height="155"/>
   <text class="t body" x="1570" y="235">• Validate ingestId and immutable dataset version</text>
-  <text class="t body" x="1570" y="270">• Assign mapper splits and reducer phases</text>
+  <text class="t body" x="1570" y="270">• Assign records round-robin to real M1 / M2 / M3 tasks</text>
   <text class="t body" x="1570" y="305">• Pin active model, collect counters, publish atomically</text>
-  <text class="t body" x="1570" y="340">• Route labeled data to training; unlabeled to prediction</text>
+  <text class="t body" x="1570" y="340">• Labeled: A → B → C → D; unlabeled: C → D</text>
   <path class="line" d="M1450 265 C1490 265 1500 270 1540 270"/>
 
   <!-- DFS input stack -->
@@ -68,8 +68,8 @@
   <rect class="dfs" x="120" y="610" width="190" height="190" filter="url(#shadow)"/>
   <text class="t label" x="215" y="670" text-anchor="middle">Immutable</text>
   <text class="t label" x="215" y="706" text-anchor="middle">input CSV</text>
-  <text class="t small" x="215" y="746" text-anchor="middle">21 cols: labeled</text>
-  <text class="t small" x="215" y="775" text-anchor="middle">20 cols: unlabeled</text>
+  <text class="t small" x="215" y="746" text-anchor="middle">21 cols → A-B-C-D</text>
+  <text class="t small" x="215" y="775" text-anchor="middle">20 cols → C-D</text>
 
   <!-- InputFormat splits -->
   <text class="t label" x="445" y="505" text-anchor="middle">InputFormat</text>
@@ -95,16 +95,16 @@
   <text class="t small" x="767" y="616" text-anchor="middle">schema + row parser</text>
 
   <polygon class="box" points="960,525 1080,592 960,659 840,592"/>
-  <text class="t body" x="960" y="580" text-anchor="middle">Has real</text>
-  <text class="t body" x="960" y="609" text-anchor="middle">Churn label?</text>
+  <text class="t body" x="960" y="580" text-anchor="middle">Coordinator</text>
+  <text class="t body" x="960" y="609" text-anchor="middle">assigned job?</text>
 
   <rect class="route-train" x="1085" y="490" width="245" height="98" rx="14"/>
-  <text class="t body" x="1207" y="529" text-anchor="middle">LABELED route</text>
-  <text class="t small" x="1207" y="561" text-anchor="middle">A1 validate + normalize</text>
+  <text class="t body" x="1207" y="529" text-anchor="middle">JOB A — labeled</text>
+  <text class="t small" x="1207" y="561" text-anchor="middle">A1 map: validate + clean</text>
 
   <rect class="route-predict" x="1085" y="620" width="245" height="98" rx="14"/>
-  <text class="t body" x="1207" y="659" text-anchor="middle">PREDICT route</text>
-  <text class="t small" x="1207" y="691" text-anchor="middle">C1 predict_proba</text>
+  <text class="t body" x="1207" y="659" text-anchor="middle">JOB C — active model</text>
+  <text class="t small" x="1207" y="691" text-anchor="middle">C1 map: predict_proba</text>
 
   <rect class="ram" x="1085" y="760" width="245" height="100" rx="12"/>
   <text class="t label" x="1207" y="800" text-anchor="middle">BOUNDED RAM</text>
@@ -112,7 +112,7 @@
 
   <rect class="op" x="860" y="885" width="470" height="105" rx="10"/>
   <text class="t label" x="1095" y="925" text-anchor="middle">partition() / combine()</text>
-  <text class="t small" x="1095" y="960" text-anchor="middle">VALID · TRAIN · SCORED · RISK · REJECTED · COUNTER</text>
+  <text class="t small" x="1095" y="960" text-anchor="middle">stable key → reducer partition · optional combiner</text>
 
   <!-- Region cylinder -->
   <ellipse class="region" cx="1500" cy="610" rx="105" ry="45"/>
@@ -121,16 +121,16 @@
   <rect class="box" x="1415" y="655" width="170" height="54"/>
   <rect class="box" x="1415" y="719" width="170" height="54"/>
   <rect class="box" x="1415" y="783" width="170" height="54"/>
-  <text class="t small" x="1500" y="690" text-anchor="middle">Region: TRAIN</text>
-  <text class="t small" x="1500" y="754" text-anchor="middle">Region: SCORED</text>
-  <text class="t small" x="1500" y="818" text-anchor="middle">Region: ERROR</text>
+  <text class="t small" x="1500" y="690" text-anchor="middle">sorted spill region 1</text>
+  <text class="t small" x="1500" y="754" text-anchor="middle">sorted spill region 2</text>
+  <text class="t small" x="1500" y="818" text-anchor="middle">merged iterator</text>
 
   <path class="thin" d="M535 570 C585 570 610 575 650 588"/>
   <path class="thin" d="M885 592 H835"/>
   <path class="thin" d="M1080 570 L1085 545"/>
-  <text class="t tiny" x="1068" y="526" text-anchor="end">yes</text>
+  <text class="t tiny" x="1068" y="526" text-anchor="end">A1</text>
   <path class="thin" d="M1010 635 L1085 665"/>
-  <text class="t tiny" x="1048" y="665">no</text>
+  <text class="t tiny" x="1048" y="665">C1</text>
   <path class="thin" d="M1207 588 V755"/>
   <path class="thin" d="M1207 718 V755"/>
   <path class="thin" d="M1207 860 V880"/>
@@ -140,8 +140,8 @@
   <text class="t phase" x="690" y="1110">M2</text>
   <rect class="map" x="650" y="1130" width="490" height="210" rx="38" filter="url(#shadow)"/>
   <text class="t label" x="895" y="1190" text-anchor="middle">Task Tracker</text>
-  <text class="t body" x="895" y="1230" text-anchor="middle">same A1/C1 mapper pipeline</text>
-  <text class="t small" x="895" y="1265" text-anchor="middle">split 2..k · own bounded RAM</text>
+  <text class="t body" x="895" y="1230" text-anchor="middle">real concurrent worker thread</text>
+  <text class="t small" x="895" y="1265" text-anchor="middle">round-robin records · A1 or C1</text>
   <text class="t small" x="895" y="1300" text-anchor="middle">own partition regions</text>
 
   <ellipse class="region" cx="1395" cy="1155" rx="100" ry="38"/>
@@ -155,8 +155,8 @@
   <text class="t phase" x="690" y="1400">M3</text>
   <rect class="map" x="650" y="1420" width="490" height="210" rx="38" filter="url(#shadow)"/>
   <text class="t label" x="895" y="1480" text-anchor="middle">Task Tracker</text>
-  <text class="t body" x="895" y="1520" text-anchor="middle">same A1/C1 mapper pipeline</text>
-  <text class="t small" x="895" y="1555" text-anchor="middle">split k+1..N · own bounded RAM</text>
+  <text class="t body" x="895" y="1520" text-anchor="middle">real concurrent worker thread</text>
+  <text class="t small" x="895" y="1555" text-anchor="middle">round-robin records · A1 or C1</text>
   <text class="t small" x="895" y="1590" text-anchor="middle">own partition regions</text>
 
   <ellipse class="region" cx="1395" cy="1445" rx="100" ry="38"/>
@@ -173,7 +173,7 @@
   <path class="line" d="M1140 1525 H1290"/>
 
   <!-- Reducer R1: labeled training and auto-learning -->
-  <text class="t phase" x="1840" y="420">R1 - LABELED TRAINING</text>
+  <text class="t phase" x="1840" y="420">R1 — MODULE A THEN MODULE B</text>
   <rect class="reduce" x="1760" y="445" width="720" height="470" rx="55" filter="url(#shadow)"/>
   <text class="t phase" x="2120" y="495" text-anchor="middle">Reducer Task Tracker</text>
   <rect class="box" x="1810" y="535" width="135" height="65"/>
@@ -183,12 +183,12 @@
   <path class="thin" d="M1945 568 H1975"/>
 
   <rect class="op" x="1810" y="645" width="275" height="92" rx="10"/>
-  <text class="t body" x="1947" y="680" text-anchor="middle">Module A reducers</text>
-  <text class="t small" x="1947" y="712" text-anchor="middle">deduplicate + clean + split</text>
+  <text class="t body" x="1947" y="680" text-anchor="middle">A1 reduce → A2 → A3</text>
+  <text class="t small" x="1947" y="712" text-anchor="middle">clean → SHA256 80/20 → quality</text>
 
   <rect class="op" x="2140" y="645" width="280" height="92" rx="10"/>
-  <text class="t body" x="2280" y="680" text-anchor="middle">Module B candidate</text>
-  <text class="t small" x="2280" y="712" text-anchor="middle">fit LR + validation threshold</text>
+  <text class="t body" x="2280" y="680" text-anchor="middle">B: split A-TRAIN + fit</text>
+  <text class="t small" x="2280" y="712" text-anchor="middle">56 train · 14 valid · 10 gate</text>
   <path class="thin" d="M2115 568 C2160 585 2200 610 2240 640"/>
   <path class="thin" d="M2085 691 H2135"/>
 
@@ -202,17 +202,16 @@
   <rect class="dfs" x="2550" y="490" width="310" height="235" filter="url(#shadow)"/>
   <text class="t label" x="2705" y="548" text-anchor="middle">Consolidated output 1</text>
   <text class="t body" x="2705" y="594" text-anchor="middle">active model artifact</text>
-  <text class="t body" x="2705" y="632" text-anchor="middle">metrics + registry event</text>
-  <text class="t small" x="2705" y="678" text-anchor="middle">one immutable model version</text>
+  <text class="t body" x="2705" y="632" text-anchor="middle">20% final-test metrics</text>
+  <text class="t small" x="2705" y="678" text-anchor="middle">model + registry event + _SUCCESS</text>
   <path class="line" d="M2240 825 C2390 825 2410 610 2545 610"/>
   <text class="t small" x="2390" y="750">PASS → promote</text>
 
   <!-- Auto-learning loop -->
-  <path class="dash" d="M2705 490 C2705 390 2450 385 2210 380 C1770 370 1530 390 1320 485"/>
-  <text class="t body" x="2050" y="365" text-anchor="middle">Next request resolves promoted active model without restart</text>
+  <path class="dash" d="M2705 490 C2705 380 2470 375 2250 375 C1780 375 1580 450 1330 670"/>
 
   <!-- Reducer R2: prediction and reporting -->
-  <text class="t phase" x="1840" y="995">R2 - PREDICTION &amp; REPORTING</text>
+  <text class="t phase" x="1840" y="995">R2 — MODULE C THEN MODULE D</text>
   <rect class="reduce" x="1760" y="1020" width="760" height="610" rx="55" filter="url(#shadow)"/>
   <text class="t phase" x="2140" y="1075" text-anchor="middle">Reducer Task Tracker</text>
 
@@ -223,8 +222,8 @@
   <path class="thin" d="M1945 1148 H1975"/>
 
   <rect class="op" x="2160" y="1105" width="300" height="95" rx="10"/>
-  <text class="t body" x="2310" y="1141" text-anchor="middle">Module C reducers</text>
-  <text class="t small" x="2310" y="1173" text-anchor="middle">C2 risk + C3 reconcile</text>
+  <text class="t body" x="2310" y="1141" text-anchor="middle">C1 reduce → C2 → C3</text>
+  <text class="t small" x="2310" y="1173" text-anchor="middle">score → risk → reconcile</text>
   <path class="thin" d="M2115 1148 H2155"/>
 
   <rect class="box" x="1810" y="1250" width="185" height="90"/>
@@ -252,9 +251,9 @@
   <path class="thin" d="M2140 1480 V1515"/>
 
   <!-- Region connections to reducers -->
-  <path class="line" d="M1605 680 C1700 680 1700 690 1805 690"/>
-  <path class="line" d="M1495 1215 C1630 1215 1680 720 1805 690"/>
-  <path class="line" d="M1495 1505 C1640 1505 1690 760 1805 710"/>
+  <path class="line" d="M1605 680 C1700 680 1700 655 1805 655"/>
+  <path class="line" d="M1495 1215 C1630 1215 1680 700 1805 655"/>
+  <path class="line" d="M1495 1505 C1640 1505 1690 740 1805 655"/>
   <path class="line" d="M1605 760 C1695 810 1680 1148 1805 1148"/>
   <path class="line" d="M1495 1270 C1600 1280 1690 1170 1805 1155"/>
   <path class="line" d="M1495 1560 C1640 1560 1695 1200 1805 1165"/>
@@ -274,13 +273,13 @@
 
   <!-- Phase braces and footnotes -->
   <path d="M560 1695 C560 1740 600 1740 620 1740 H1030 C1060 1740 1070 1775 1090 1800 C1110 1775 1120 1740 1150 1740 H1620 C1650 1740 1670 1725 1670 1695" fill="none" stroke="#6d91ad" stroke-width="4"/>
-  <text class="t phase" x="1115" y="1850" text-anchor="middle">MAP PHASE - parallel Task Trackers</text>
+  <text class="t phase" x="1115" y="1850" text-anchor="middle">MAP PHASE — 3 REAL CONCURRENT TASKS</text>
   <path d="M1740 1695 C1740 1740 1780 1740 1800 1740 H2100 C2130 1740 2140 1775 2160 1800 C2180 1775 2190 1740 2220 1740 H2470 C2500 1740 2520 1725 2520 1695" fill="none" stroke="#6d91ad" stroke-width="4"/>
-  <text class="t phase" x="2130" y="1850" text-anchor="middle">REDUCE PHASE - train, predict, aggregate</text>
+  <text class="t phase" x="2130" y="1850" text-anchor="middle">REDUCE PHASE — STREAM, FIT, AGGREGATE</text>
 
   <rect class="note" x="90" y="1010" width="450" height="360" rx="18"/>
   <text class="t label" x="315" y="1060" text-anchor="middle">Durability rule</text>
-  <text class="t body" x="125" y="1110">1. Map output stays in bounded RAM.</text>
+  <text class="t body" x="125" y="1110">1. Each mapper has bounded RAM.</text>
   <text class="t body" x="125" y="1155">2. RAM overflow creates sorted spill</text>
   <text class="t body" x="155" y="1190">regions inside one job directory.</text>
   <text class="t body" x="125" y="1235">3. Reducers consume grouped iterators.</text>
@@ -289,7 +288,7 @@
 
   <rect class="note" x="90" y="1420" width="490" height="205" rx="18"/>
   <text class="t label" x="335" y="1470" text-anchor="middle">Automatic learning</text>
-  <text class="t small" x="120" y="1520">Labeled CSV → candidate → gate → active.</text>
-  <text class="t small" x="120" y="1565">Unlabeled CSV → active model prediction only.</text>
+  <text class="t small" x="120" y="1520">Labeled: A → B → active model → C → D.</text>
+  <text class="t small" x="120" y="1565">Unlabeled: active model → C → D only.</text>
   <text class="t small" x="120" y="1610">Predicted labels never become training labels.</text>
 </svg>
