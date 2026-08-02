@@ -1,0 +1,8 @@
+{
+  "minimumRows": 50,
+  "minimumRowsPerClass": 10,
+  "minimumF1": 0.45,
+  "minimumRecall": 0.45,
+  "maximumF1Regression": 0.05,
+  "maximumRecallRegression": 0.05
+}

@@ -14,6 +14,8 @@ from src.ingestion.manifests import build_ingest_manifest
 from src.ingestion.schema_inspector import inspect_csv
 from src.module_c.run import run_module_c
 from src.module_d.run import run_module_d
+from src.module_b.model_registry import ModelRegistry
+from src.module_b.promotion import train_candidate
 from src.storage.base import StorageBackend
 
 
@@ -25,6 +27,7 @@ def ingest_csv(
     dataset_version: str | None = None,
     model_artifact: Path | None = None,
     storage: StorageBackend | None = None,
+    auto_retrain: bool = True,
 ) -> dict[str, Any]:
     validate_identifier(ingest_id, "ingest_id")
     inspection = inspect_csv(input_csv)
@@ -53,7 +56,46 @@ def ingest_csv(
         "reportPath": None,
         "candidateStatus": "PENDING" if inspection.label_mode == "LABELED" else "NOT_APPLICABLE",
     }
-    if inspection.label_mode == "UNLABELED":
+    if inspection.label_mode == "LABELED" and auto_retrain:
+        candidate = train_candidate(
+            input_csv,
+            output_root / "models",
+            dataset_version=version,
+            training_run_id=ingest_id,
+        )
+        result.update(
+            status="RETRAINED",
+            modelVersion=candidate["activeModelVersion"],
+            candidateStatus=candidate["candidateStatus"],
+            candidateModelVersion=candidate["modelVersion"],
+            promotionStatus=candidate["candidateStatus"],
+            qualityGate=candidate["qualityGate"],
+        )
+        active_version = candidate["activeModelVersion"]
+        if active_version:
+            active_model = (
+                output_root / "models" / "versions" / active_version / "churn_pipeline.joblib"
+            )
+            run_module_c(
+                input_csv,
+                active_model,
+                output_root / "runs",
+                run_id=ingest_id,
+                expected_model_version=active_version,
+            )
+            prediction_path = output_root / "runs" / ingest_id / "module-c" / "details" / "prediction_detail.csv"
+            run_module_d(
+                prediction_path,
+                output_root / "runs",
+                run_id=ingest_id,
+                model_version=active_version,
+            )
+            result.update(
+                status="COMPLETED",
+                predictionPath=str(prediction_path),
+                reportPath=str(output_root / "runs" / ingest_id / "module-d" / "reports" / "final_report.json"),
+            )
+    elif inspection.label_mode == "UNLABELED":
         if model_artifact is None:
             result["status"] = "READY_FOR_PREDICTION"
             return result
@@ -91,6 +133,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--ingest-id", required=True)
     parser.add_argument("--dataset-version")
     parser.add_argument("--model", type=Path)
+    parser.add_argument("--no-auto-retrain", action="store_true")
     return parser
 
 
@@ -98,7 +141,8 @@ def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     result = ingest_csv(
         args.input, args.output_root, ingest_id=args.ingest_id,
-        dataset_version=args.dataset_version, model_artifact=args.model
+        dataset_version=args.dataset_version, model_artifact=args.model,
+        auto_retrain=not args.no_auto_retrain,
     )
     json.dump(result, sys.stdout, ensure_ascii=False, indent=2)
     sys.stdout.write("\n")

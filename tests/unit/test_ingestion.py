@@ -74,7 +74,7 @@ class IngestionTest(unittest.TestCase):
     def test_labeled_dataset_is_immutable_and_ready_for_candidate(self) -> None:
         source = self._write("labeled.csv", [_row("A", labeled=True)], labeled=True)
         output = self.root / "storage"
-        result = ingest_csv(source, output, ingest_id="ingest-1")
+        result = ingest_csv(source, output, ingest_id="ingest-1", auto_retrain=False)
         self.assertEqual(result["labelMode"], "LABELED")
         self.assertEqual(result["status"], "READY_FOR_CANDIDATE")
         dataset = output / "datasets" / result["datasetVersion"]
@@ -86,14 +86,15 @@ class IngestionTest(unittest.TestCase):
                 output,
                 ingest_id="ingest-2",
                 dataset_version=result["datasetVersion"],
+                auto_retrain=False,
             )
 
     def test_historical_collision_is_warning_only(self) -> None:
         output = self.root / "storage"
         first = self._write("first.csv", [_row("A", labeled=True)], labeled=True)
-        ingest_csv(first, output, ingest_id="ingest-1")
+        ingest_csv(first, output, ingest_id="ingest-1", auto_retrain=False)
         second = self._write("second.csv", [_row("A", labeled=True)], labeled=True)
-        result = ingest_csv(second, output, ingest_id="ingest-2")
+        result = ingest_csv(second, output, ingest_id="ingest-2", auto_retrain=False)
         self.assertEqual(result["collisionWarnings"], ["A"])
 
     def test_unlabeled_routes_to_prediction_without_creating_labels(self) -> None:
