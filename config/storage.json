@@ -1,0 +1,6 @@
+{
+  "backend": "local-filesystem",
+  "localFilesystem": {
+    "root": "../data/storage"
+  }
+}

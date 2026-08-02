@@ -2,21 +2,31 @@ from __future__ import annotations
 
 import argparse
 import json
+import logging
 import shutil
 import sys
-import tempfile
+from enum import Enum
 from pathlib import Path
 from typing import Any
 
 from src.common.io_utils import (
-    publish_directory_atomically,
-    remove_staging_directory,
+    storage_backend_for_root,
     validate_identifier,
 )
 from src.common.model_artifact import load_model_artifact
 from src.module_c.jobs.jt_c1_batch_scoring.driver import run_c1
 from src.module_c.jobs.jt_c2_classify_risk.driver import run_c2
 from src.module_c.jobs.jt_c3_run_summary.driver import run_c3
+from src.storage.base import StagingArea, StorageBackend
+
+
+LOGGER = logging.getLogger(__name__)
+
+
+class _PublishState(Enum):
+    PRE_COMMIT = "PRE_COMMIT"
+    COMMITTED = "COMMITTED"
+    POST_COMMIT_HOUSEKEEPING = "POST_COMMIT_HOUSEKEEPING"
 
 
 def run_module_c(
@@ -26,6 +36,7 @@ def run_module_c(
     *,
     run_id: str,
     expected_model_version: str | None = None,
+    storage: StorageBackend | None = None,
 ) -> dict[str, Any]:
     """Run C1-C3 and atomically publish one complete Module C run."""
     validate_identifier(run_id, "run_id")
@@ -33,23 +44,23 @@ def run_module_c(
         model_artifact,
         expected_model_version=expected_model_version,
     )
-    destination = output_root / run_id
-    module_destination = destination / "module-c"
+    backend, output_location = storage_backend_for_root(output_root, storage)
+    destination = backend.join(output_location, run_id)
+    module_destination = backend.join(destination, "module-c")
     # Khi Concept 1 da co Module A trong cung run, chi publish them subtree
     # module-c. Cach nay giu duoc hop dong cu (run_module_c doc lap) va cho
     # phep A -> B -> C -> D dung chung mot runId.
-    merge_into_existing_run = destination.exists()
-    if merge_into_existing_run and module_destination.exists():
+    merge_into_existing_run = backend.exists(destination)
+    if merge_into_existing_run and backend.exists(module_destination):
         raise FileExistsError(f"Module C output already exists: {module_destination}")
-    output_root.mkdir(parents=True, exist_ok=True)
-    staging_parent = destination.parent if merge_into_existing_run else output_root
-    staging = Path(
-        tempfile.mkdtemp(
-            prefix=f".{run_id}.module-c.",
-            suffix=".staging",
-            dir=staging_parent,
-        )
+    staging_parent = output_location
+    staging_area = backend.create_staging(
+        staging_parent,
+        prefix=f".{run_id}.module-c.",
+        suffix=".staging",
     )
+    staging = staging_area.local_path
+    state = _PublishState.PRE_COMMIT
 
     try:
         module_c_root = staging / "module-c"
@@ -99,19 +110,43 @@ def run_module_c(
             run_id=run_id,
             output_locations=output_locations,
         )
-        (module_c_root / "_SUCCESS").touch()
+        module_area = StagingArea(
+            location=backend.join(staging_area.location, "module-c"),
+            local_path=module_c_root,
+        )
+        backend.mark_success(module_area)
         if merge_into_existing_run:
-            publish_directory_atomically(module_c_root, module_destination)
-            # Staging luc nay da rong sau khi move module-c; xoa de workspace
-            # khong con thu muc tam neu che do gop run dang duoc dung.
-            staging.rmdir()
+            backend.publish(module_area, module_destination)
+            state = _PublishState.COMMITTED
+            state = _PublishState.POST_COMMIT_HOUSEKEEPING
+            try:
+                backend.cleanup(staging_area)
+            except BaseException:
+                LOGGER.warning(
+                    "Module C published successfully but staging cleanup failed: %s",
+                    staging_area.location.uri,
+                    exc_info=True,
+                )
         else:
-            publish_directory_atomically(staging, destination)
+            backend.publish(
+                staging_area,
+                destination,
+                success_marker="module-c/_SUCCESS",
+            )
+            state = _PublishState.COMMITTED
     except BaseException:
-        remove_staging_directory(staging)
+        if state is _PublishState.PRE_COMMIT:
+            try:
+                backend.cleanup(staging_area)
+            except BaseException:
+                LOGGER.warning(
+                    "Module C failed before publish and staging cleanup also failed: %s",
+                    staging_area.location.uri,
+                    exc_info=True,
+                )
         raise
 
-    summary["publishedRunPath"] = str(destination.resolve())
+    summary["publishedRunPath"] = destination.uri
     summary["jobs"] = {
         "C1": c1_manifest["status"],
         "C2": c2_manifest["status"],

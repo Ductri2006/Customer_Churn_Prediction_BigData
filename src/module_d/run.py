@@ -4,14 +4,12 @@ import argparse
 import json
 import shutil
 import sys
-import tempfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 
 from src.common.io_utils import (
-    publish_directory_atomically,
-    remove_staging_directory,
+    storage_backend_for_root,
     validate_identifier,
     write_json_atomic,
 )
@@ -19,6 +17,7 @@ from src.module_d.jobs.jt_d1_evaluation.driver import run_d1
 from src.module_d.jobs.jt_d2_service_statistics.driver import run_d2
 from src.module_d.jobs.jt_d3_segment_statistics.driver import run_d3
 from src.module_d.jobs.jt_d4_final_report.driver import run_d4
+from src.storage.base import StorageBackend
 
 
 def run_module_d(
@@ -27,6 +26,7 @@ def run_module_d(
     *,
     run_id: str,
     model_version: str,
+    storage: StorageBackend | None = None,
 ) -> dict[str, Any]:
     """Chay D1-D3 song song, sau do D4 join va publish atomically."""
 
@@ -34,15 +34,18 @@ def run_module_d(
     validate_identifier(model_version, "model_version")
     if not prediction_csv.is_file():
         raise FileNotFoundError(f"Khong tim thay prediction detail: {prediction_csv}")
-    run_root = output_root / run_id
-    destination = run_root / "module-d"
-    if destination.exists():
+    backend, output_location = storage_backend_for_root(output_root, storage)
+    run_root = backend.join(output_location, run_id)
+    destination = backend.join(run_root, "module-d")
+    if backend.exists(destination):
         raise FileExistsError(f"Module D cua run da ton tai: {destination}")
 
-    run_root.mkdir(parents=True, exist_ok=True)
-    staging = Path(
-        tempfile.mkdtemp(prefix=".module-d.", suffix=".staging", dir=run_root)
+    staging_area = backend.create_staging(
+        run_root,
+        prefix=".module-d.",
+        suffix=".staging",
     )
+    staging = staging_area.local_path
     try:
         stage_root = staging / "stage"
         d1_dir = stage_root / "d1"
@@ -126,13 +129,13 @@ def run_module_d(
                 },
             },
         )
-        (staging / "_SUCCESS").touch()
-        publish_directory_atomically(staging, destination)
+        backend.mark_success(staging_area)
+        published = backend.publish(staging_area, destination)
     except BaseException:
-        remove_staging_directory(staging)
+        backend.cleanup(staging_area)
         raise
 
-    final_report["publishedModulePath"] = str(destination.resolve())
+    final_report["publishedModulePath"] = published.uri
     return final_report
 
 

@@ -5,8 +5,10 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import Mock
 
 from src.module_d.run import run_module_d
+from src.storage.local_filesystem import LocalFilesystemStorage
 
 
 PREDICTION_COLUMNS = [
@@ -62,12 +64,18 @@ class ModuleDLocalIntegrationTest(unittest.TestCase):
                 writer.writeheader()
                 writer.writerows(rows)
 
+            storage = LocalFilesystemStorage(root / "runs")
+            storage.publish = Mock(wraps=storage.publish)
+
             summary = run_module_d(
                 prediction_csv,
                 root / "runs",
                 run_id="d-integration",
                 model_version="model-v1",
+                storage=storage,
             )
+
+            storage.publish.assert_called_once()
 
             module_root = root / "runs" / "d-integration" / "module-d"
             self.assertEqual(summary["jobs"], {"D1": "SUCCESS", "D2": "SUCCESS", "D3": "SUCCESS", "D4": "SUCCESS"})

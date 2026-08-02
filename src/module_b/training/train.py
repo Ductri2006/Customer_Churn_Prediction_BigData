@@ -26,7 +26,12 @@ from src.common.constants import (
     TRAINING_COLUMNS,
 )
 from src.common.contracts import require_columns
-from src.common.io_utils import read_json, validate_identifier, write_json_atomic
+from src.common.io_utils import (
+    read_json,
+    storage_backend_for_root,
+    validate_identifier,
+    write_json_atomic,
+)
 from src.common.model_artifact import save_model_artifact
 from src.common.time_utils import compact_utc_timestamp, utc_now_iso
 from src.module_b.training.pipeline import (
@@ -35,6 +40,7 @@ from src.module_b.training.pipeline import (
     choose_threshold,
     normalize_target,
 )
+from src.storage.base import PublishPolicy, StorageBackend
 
 
 DEFAULT_CONFIG: dict[str, Any] = {
@@ -79,6 +85,7 @@ def train_model(
     training_run_id: str,
     config_path: Path | None = None,
     model_version: str | None = None,
+    storage: StorageBackend | None = None,
 ) -> dict[str, Any]:
     """Execute B1-B4 and return the published model manifest."""
     validate_identifier(training_run_id, "training_run_id")
@@ -177,11 +184,27 @@ def train_model(
         },
     }
 
-    output_dir.mkdir(parents=True, exist_ok=True)
-    save_model_artifact(output_dir / "churn_pipeline.joblib", pipeline, metadata)
-    write_json_atomic(output_dir / "model_manifest.json", metadata)
-    write_json_atomic(output_dir / "metrics.json", metrics)
-    (output_dir / "_SUCCESS").touch()
+    backend, output_parent = storage_backend_for_root(output_dir.parent, storage)
+    destination = backend.join(output_parent, output_dir.name)
+    staging_area = backend.create_staging(
+        output_parent,
+        prefix=f".{output_dir.name}.",
+        suffix=".staging",
+    )
+    staging = staging_area.local_path
+    try:
+        save_model_artifact(staging / "churn_pipeline.joblib", pipeline, metadata)
+        write_json_atomic(staging / "model_manifest.json", metadata)
+        write_json_atomic(staging / "metrics.json", metrics)
+        backend.mark_success(staging_area)
+        backend.publish(
+            staging_area,
+            destination,
+            policy=PublishPolicy.LEGACY_REPLACE,
+        )
+    except BaseException:
+        backend.cleanup(staging_area)
+        raise
     return metadata
 
 

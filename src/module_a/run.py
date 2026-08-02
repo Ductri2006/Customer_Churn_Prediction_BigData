@@ -4,19 +4,18 @@ import argparse
 import json
 import shutil
 import sys
-import tempfile
 from pathlib import Path
 from typing import Any
 
 from src.common.io_utils import (
-    publish_directory_atomically,
-    remove_staging_directory,
+    storage_backend_for_root,
     validate_identifier,
     write_json_atomic,
 )
 from src.module_a.jobs.jt_a1_validate_clean.driver import run_a1
 from src.module_a.jobs.jt_a2_train_test_split.driver import run_a2
 from src.module_a.jobs.jt_a3_quality_report.driver import run_a3
+from src.storage.base import StorageBackend
 
 
 def _copy_file(source: Path, destination: Path) -> None:
@@ -32,6 +31,7 @@ def run_module_a(
     *,
     run_id: str,
     test_percentage: int = 20,
+    storage: StorageBackend | None = None,
 ) -> dict[str, Any]:
     """Chay A1 -> A2 -> A3 va chi publish khi ca ba job thanh cong.
 
@@ -46,19 +46,18 @@ def run_module_a(
     if not 1 <= test_percentage <= 99:
         raise ValueError("test_percentage phai nam trong khoang 1..99")
 
-    run_root = output_root / run_id
-    destination = run_root / "module-a"
-    if destination.exists():
+    backend, output_location = storage_backend_for_root(output_root, storage)
+    run_root = backend.join(output_location, run_id)
+    destination = backend.join(run_root, "module-a")
+    if backend.exists(destination):
         raise FileExistsError(f"Module A cua run da ton tai: {destination}")
 
-    run_root.mkdir(parents=True, exist_ok=True)
-    staging = Path(
-        tempfile.mkdtemp(
-            prefix=".module-a.",
-            suffix=".staging",
-            dir=run_root,
-        )
+    staging_area = backend.create_staging(
+        run_root,
+        prefix=".module-a.",
+        suffix=".staging",
     )
+    staging = staging_area.local_path
 
     try:
         stage_root = staging / "stage"
@@ -121,13 +120,13 @@ def run_module_a(
         write_json_atomic(
             staging / "manifests" / "module_a_manifest.json", summary
         )
-        (staging / "_SUCCESS").touch()
-        publish_directory_atomically(staging, destination)
+        backend.mark_success(staging_area)
+        published = backend.publish(staging_area, destination)
     except BaseException:
-        remove_staging_directory(staging)
+        backend.cleanup(staging_area)
         raise
 
-    summary["publishedModulePath"] = str(destination.resolve())
+    summary["publishedModulePath"] = published.uri
     return summary
 
 
