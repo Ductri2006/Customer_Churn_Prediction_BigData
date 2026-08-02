@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from src.common.io_utils import validate_identifier, write_json_atomic
+from src.execution import LocalMapReduceConfig, run_local_mapreduce
 from src.module_d.jobs.jt_d2_service_statistics.mapper import service_records
 from src.module_d.jobs.jt_d2_service_statistics.reducer import (
     build_service_statistics,
@@ -20,6 +21,7 @@ def run_d2(
     *,
     run_id: str,
     model_version: str,
+    execution_config: LocalMapReduceConfig | None = None,
 ) -> dict[str, Any]:
     """Chay local JT-D2 tren prediction_detail.csv."""
 
@@ -27,14 +29,32 @@ def run_d2(
     validate_identifier(model_version, "model_version")
     if output_dir.exists():
         raise FileExistsError(f"JT-D2 output da ton tai: {output_dir}")
+    def inputs():
+        with prediction_csv.open("r", encoding="utf-8-sig", newline="") as handle:
+            for row in csv.DictReader(handle):
+                if str(row.get("runId", run_id)) != run_id:
+                    raise ValueError("prediction_detail co runId khac yeu cau")
+                if str(row.get("modelVersion", model_version)) != model_version:
+                    raise ValueError("prediction_detail co modelVersion khac yeu cau")
+                yield row
+
+    def mapper(row):
+        for record in service_records(row):
+            yield f"{record['dimension']}\u001f{record['category']}", record
+
+    def aggregate(_key, values):
+        group = iter(values)
+        first = dict(next(group))
+        for value in group:
+            first["total"] += int(value["total"])
+            first["churn"] += int(value["churn"])
+        yield first
+
     records: list[dict[str, Any]] = []
-    with prediction_csv.open("r", encoding="utf-8-sig", newline="") as handle:
-        for row in csv.DictReader(handle):
-            if str(row.get("runId", run_id)) != run_id:
-                raise ValueError("prediction_detail co runId khac yeu cau")
-            if str(row.get("modelVersion", model_version)) != model_version:
-                raise ValueError("prediction_detail co modelVersion khac yeu cau")
-            records.extend(service_records(row))
+    execution = run_local_mapreduce(
+        inputs(), mapper=mapper, combiner=aggregate, reducer=aggregate,
+        output_writer=records.append, config=execution_config
+    )
     report = build_service_statistics(
         records,
         run_id=run_id,
@@ -48,7 +68,8 @@ def run_d2(
         "status": "SUCCESS",
         "runId": run_id,
         "modelVersion": model_version,
-        "inputRows": len(records) // 3,
+        "inputRows": execution.counters["inputRecords"],
+        "localMapReduceCounters": execution.counters,
         "output": str((output_dir / "service_statistics.json").resolve()),
     }
     write_json_atomic(output_dir / "manifest.json", manifest)

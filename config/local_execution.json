@@ -1,0 +1,7 @@
+{
+  "maxRecords": 2048,
+  "maxBytes": 8388608,
+  "spillDirectory": null,
+  "partitionCount": 1,
+  "combinerEnabled": true
+}

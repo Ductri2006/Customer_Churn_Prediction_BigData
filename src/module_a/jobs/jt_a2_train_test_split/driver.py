@@ -11,8 +11,8 @@ from src.common.constants import RAW_COLUMNS
 from src.common.data_contracts import require_raw_columns
 from src.common.io_utils import validate_identifier, write_csv_atomic, write_json_atomic
 from src.common.time_utils import utc_now_iso
+from src.execution import LocalMapReduceConfig, run_local_mapreduce
 from src.module_a.jobs.jt_a2_train_test_split.mapper import map_row
-from src.module_a.jobs.jt_a2_train_test_split.reducer import reduce_split_records
 
 
 def run_a2(
@@ -21,32 +21,62 @@ def run_a2(
     *,
     run_id: str,
     test_percentage: int = 20,
+    execution_config: LocalMapReduceConfig | None = None,
 ) -> dict[str, Any]:
     """Chạy local JT-A2 và ghi TRAIN/TEST cùng manifest có hash rule."""
 
     validate_identifier(run_id, "run_id")
     if output_dir.exists():
         raise FileExistsError(f"JT-A2 output đã tồn tại: {output_dir}")
-    records: list[dict[str, Any]] = []
-    input_rows = 0
-    with valid_csv.open("r", encoding="utf-8-sig", newline="") as handle:
-        reader = csv.DictReader(handle)
-        if reader.fieldnames is None:
-            raise ValueError("VALID CSV không có header")
-        require_raw_columns(reader.fieldnames)
-        for row in reader:
-            input_rows += 1
-            records.append(map_row(row, test_percentage=test_percentage))
+    def input_records():
+        with valid_csv.open("r", encoding="utf-8-sig", newline="") as handle:
+            reader = csv.DictReader(handle)
+            if reader.fieldnames is None:
+                raise ValueError("VALID CSV không có header")
+            require_raw_columns(reader.fieldnames)
+            yield from reader
 
-    result = reduce_split_records(records)
-    train_rows = len(result.train_rows)
-    test_rows = len(result.test_rows)
+    def mapper(row):
+        record = map_row(row, test_percentage=test_percentage)
+        yield str(record["key"]), record
+
+    def reducer(_key, values):
+        group = iter(values)
+        first = next(group)
+        yield (str(first["recordType"]), dict(first["row"]))
+        for _duplicate in group:
+            yield ("DUPLICATE", None)
+
+    train_output: list[dict[str, Any]] = []
+    test_output: list[dict[str, Any]] = []
+    duplicate_count = 0
+
+    def collect(output):
+        nonlocal duplicate_count
+        kind, value = output
+        if kind == "TRAIN":
+            train_output.append(value)
+        elif kind == "TEST":
+            test_output.append(value)
+        else:
+            duplicate_count += 1
+
+    execution = run_local_mapreduce(
+        input_records(),
+        mapper=mapper,
+        reducer=reducer,
+        output_writer=collect,
+        config=execution_config,
+    )
+    input_rows = int(execution.counters["inputRecords"])
+    train_rows = len(train_output)
+    test_rows = len(test_output)
     valid_rows = train_rows + test_rows
     processed_at = utc_now_iso()
 
     output_dir.mkdir(parents=True)
-    write_csv_atomic(output_dir / "train.csv", result.train_rows, RAW_COLUMNS)
-    write_csv_atomic(output_dir / "test.csv", result.test_rows, RAW_COLUMNS)
+    write_csv_atomic(output_dir / "train.csv", train_output, RAW_COLUMNS)
+    write_csv_atomic(output_dir / "test.csv", test_output, RAW_COLUMNS)
     split_manifest = {
         "runId": run_id,
         "processedAt": processed_at,
@@ -57,7 +87,8 @@ def run_a2(
         "validRows": valid_rows,
         "trainRows": train_rows,
         "testRows": test_rows,
-        "duplicateCount": result.duplicate_count,
+        "duplicateCount": duplicate_count,
+        "localMapReduceCounters": execution.counters,
     }
     write_json_atomic(output_dir / "split_manifest.json", split_manifest)
     manifest: dict[str, Any] = {

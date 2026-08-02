@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from src.common.io_utils import validate_identifier, write_json_atomic
+from src.execution import LocalMapReduceConfig, run_local_mapreduce
 from src.module_d.jobs.jt_d3_segment_statistics.mapper import segment_records
 from src.module_d.jobs.jt_d3_segment_statistics.reducer import (
     build_segment_statistics,
@@ -20,6 +21,7 @@ def run_d3(
     *,
     run_id: str,
     model_version: str,
+    execution_config: LocalMapReduceConfig | None = None,
 ) -> dict[str, Any]:
     """Chay local JT-D3 tren prediction_detail.csv."""
 
@@ -27,16 +29,33 @@ def run_d3(
     validate_identifier(model_version, "model_version")
     if output_dir.exists():
         raise FileExistsError(f"JT-D3 output da ton tai: {output_dir}")
+    def inputs():
+        with prediction_csv.open("r", encoding="utf-8-sig", newline="") as handle:
+            for row in csv.DictReader(handle):
+                if str(row.get("runId", run_id)) != run_id:
+                    raise ValueError("prediction_detail co runId khac yeu cau")
+                if str(row.get("modelVersion", model_version)) != model_version:
+                    raise ValueError("prediction_detail co modelVersion khac yeu cau")
+                yield row
+
+    def mapper(row):
+        for record in segment_records(row):
+            yield f"{record['dimension']}\u001f{record['segment']}", record
+
+    def aggregate(_key, values):
+        group = iter(values)
+        first = dict(next(group))
+        for value in group:
+            first["total"] += int(value["total"])
+            first["churn"] += int(value["churn"])
+        yield first
+
     records: list[dict[str, Any]] = []
-    input_rows = 0
-    with prediction_csv.open("r", encoding="utf-8-sig", newline="") as handle:
-        for row in csv.DictReader(handle):
-            if str(row.get("runId", run_id)) != run_id:
-                raise ValueError("prediction_detail co runId khac yeu cau")
-            if str(row.get("modelVersion", model_version)) != model_version:
-                raise ValueError("prediction_detail co modelVersion khac yeu cau")
-            input_rows += 1
-            records.extend(segment_records(row))
+    execution = run_local_mapreduce(
+        inputs(), mapper=mapper, combiner=aggregate, reducer=aggregate,
+        output_writer=records.append, config=execution_config
+    )
+    input_rows = int(execution.counters["inputRecords"])
     report = build_segment_statistics(
         records,
         run_id=run_id,
@@ -51,6 +70,7 @@ def run_d3(
         "runId": run_id,
         "modelVersion": model_version,
         "inputRows": input_rows,
+        "localMapReduceCounters": execution.counters,
         "output": str((output_dir / "segment_statistics.json").resolve()),
     }
     write_json_atomic(output_dir / "manifest.json", manifest)

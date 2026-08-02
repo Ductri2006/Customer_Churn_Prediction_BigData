@@ -19,7 +19,7 @@ def build_evaluation_report(
 
     counts: Counter[str] = Counter()
     for record in records:
-        counts[str(record["outcome"])] += 1
+        counts[str(record["outcome"])] += int(record.get("count", 1))
 
     tp = counts["TP"]
     fp = counts["FP"]

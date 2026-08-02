@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -45,9 +46,12 @@ class LocalFilesystemStorageTest(StorageContractMixin, unittest.TestCase):
         outside = self.root.parent / "outside-junction-target"
         outside.mkdir(exist_ok=True)
         junction = self.root / "outside-junction"
+        powershell = shutil.which("powershell") or shutil.which("pwsh")
+        if powershell is None:
+            self.skipTest("PowerShell is unavailable")
         completed = subprocess.run(
             [
-                "powershell",
+                powershell,
                 "-NoProfile",
                 "-Command",
                 (

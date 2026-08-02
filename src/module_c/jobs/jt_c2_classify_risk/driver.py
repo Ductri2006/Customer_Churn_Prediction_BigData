@@ -12,6 +12,7 @@ from src.common.exceptions import ContractError
 from src.common.io_utils import validate_identifier, write_csv_atomic, write_json_atomic
 from src.common.model_artifact import load_model_artifact
 from src.common.time_utils import utc_now_iso
+from src.execution import LocalMapReduceConfig, run_local_mapreduce
 from src.module_c.jobs.jt_c2_classify_risk.combiner import combine_counts
 from src.module_c.jobs.jt_c2_classify_risk.mapper import (
     classify_row,
@@ -30,6 +31,7 @@ def run_c2(
     *,
     run_id: str,
     expected_model_version: str | None = None,
+    execution_config: LocalMapReduceConfig | None = None,
 ) -> dict[str, Any]:
     validate_identifier(run_id, "run_id")
     if not (scored_csv.parent / "_SUCCESS").is_file():
@@ -43,20 +45,51 @@ def run_c2(
     threshold = float(metadata["threshold"])
     model_version = str(metadata["modelVersion"])
 
+    def inputs():
+        with scored_csv.open("r", encoding="utf-8-sig", newline="") as handle:
+            yield from csv.DictReader(handle)
+
+    def mapper(row):
+        detail = classify_row(
+            row, threshold=threshold, run_id=run_id,
+            model_version=model_version
+        )
+        yield f"DETAIL|{detail['customerID']}", {
+            "kind": "DETAIL", "detail": detail
+        }
+        for record_type, label, count in emit_counter_records(detail):
+            yield f"{record_type}|{label}", {
+                "kind": record_type, "label": label, "count": count
+            }
+
+    def combiner(_key, values):
+        group = iter(values)
+        first = next(group)
+        if first["kind"] == "DETAIL":
+            yield first
+            yield from group
+        else:
+            first["count"] = int(first["count"]) + sum(
+                int(value["count"]) for value in group
+            )
+            yield first
+
+    def reducer(_key, values):
+        yield from combiner(_key, values)
+
     details: list[dict[str, Any]] = []
     emitted: list[tuple[str, str, int]] = []
-    with scored_csv.open("r", encoding="utf-8-sig", newline="") as handle:
-        reader = csv.DictReader(handle)
-        for row in reader:
-            detail = classify_row(
-                row,
-                threshold=threshold,
-                run_id=run_id,
-                model_version=model_version,
-            )
-            details.append(detail)
-            emitted.extend(emit_counter_records(detail))
 
+    def collect(record):
+        if record["kind"] == "DETAIL":
+            details.append(record["detail"])
+        else:
+            emitted.append((record["kind"], record["label"], int(record["count"])))
+
+    execution = run_local_mapreduce(
+        inputs(), mapper=mapper, combiner=combiner, reducer=reducer,
+        output_writer=collect, config=execution_config
+    )
     combined = combine_counts(emitted)
     classifications = reduce_classification_counts(combined)
     risks = reduce_risk_counts(combined)
@@ -103,6 +136,7 @@ def run_c2(
         "scoredRows": len(details),
         "classificationCounts": classifications,
         "riskCounts": risks,
+        "localMapReduceCounters": execution.counters,
         "outputs": {
             "details": str((output_dir / "prediction_detail.csv").resolve()),
             "classificationCounts": str(

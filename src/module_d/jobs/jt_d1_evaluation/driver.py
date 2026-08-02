@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from src.common.io_utils import validate_identifier, write_json_atomic
+from src.execution import LocalMapReduceConfig, run_local_mapreduce
 from src.module_d.jobs.jt_d1_evaluation.mapper import evaluate_prediction
 from src.module_d.jobs.jt_d1_evaluation.reducer import build_evaluation_report
 
@@ -18,6 +19,7 @@ def run_d1(
     *,
     run_id: str,
     model_version: str,
+    execution_config: LocalMapReduceConfig | None = None,
 ) -> dict[str, Any]:
     """Chay local JT-D1 tren prediction_detail.csv."""
 
@@ -25,14 +27,27 @@ def run_d1(
     validate_identifier(model_version, "model_version")
     if output_dir.exists():
         raise FileExistsError(f"JT-D1 output da ton tai: {output_dir}")
+    def inputs():
+        with prediction_csv.open("r", encoding="utf-8-sig", newline="") as handle:
+            for row in csv.DictReader(handle):
+                if str(row.get("runId", run_id)) != run_id:
+                    raise ValueError("prediction_detail co runId khac yeu cau")
+                if str(row.get("modelVersion", model_version)) != model_version:
+                    raise ValueError("prediction_detail co modelVersion khac yeu cau")
+                yield row
+
+    def mapper(row):
+        record = evaluate_prediction(row)
+        yield str(record["outcome"]), {"outcome": record["outcome"], "count": 1}
+
+    def aggregate(key, values):
+        yield {"outcome": key, "count": sum(int(v["count"]) for v in values)}
+
     records: list[dict[str, Any]] = []
-    with prediction_csv.open("r", encoding="utf-8-sig", newline="") as handle:
-        for row in csv.DictReader(handle):
-            if str(row.get("runId", run_id)) != run_id:
-                raise ValueError("prediction_detail co runId khac yeu cau")
-            if str(row.get("modelVersion", model_version)) != model_version:
-                raise ValueError("prediction_detail co modelVersion khac yeu cau")
-            records.append(evaluate_prediction(row))
+    execution = run_local_mapreduce(
+        inputs(), mapper=mapper, combiner=aggregate, reducer=aggregate,
+        output_writer=records.append, config=execution_config
+    )
     report = build_evaluation_report(
         records,
         run_id=run_id,
@@ -46,7 +61,8 @@ def run_d1(
         "status": "SUCCESS",
         "runId": run_id,
         "modelVersion": model_version,
-        "inputRows": len(records),
+        "inputRows": execution.counters["inputRecords"],
+        "localMapReduceCounters": execution.counters,
         "output": str((output_dir / "evaluation.json").resolve()),
     }
     write_json_atomic(output_dir / "manifest.json", manifest)
