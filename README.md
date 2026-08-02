@@ -72,6 +72,7 @@ python -m src.serving.app
 
 ## Documentation
 
+- [Detailed full-project Concept 1 diagram](docs/diagrams/concept1_full_project_detailed.svg)
 - [Architecture](docs/architecture.md)
 - [Storage backends](docs/storage_backends.md)
 - [Local RAM buffer](docs/local_ram_buffer.md)

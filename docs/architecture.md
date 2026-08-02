@@ -1,5 +1,8 @@
 # Concept 1 architecture
 
+The complete project flow is available as an editable vector diagram:
+[`concept1_full_project_detailed.svg`](diagrams/concept1_full_project_detailed.svg).
+
 ## Storage-neutral system
 
 ```mermaid
